@@ -1,0 +1,11 @@
+// The pass-through only asks what it should: node --experimental-default-type=module tests/worker.test.mjs
+import w from '../worker/index.js'; let seen=[],n=0,bad=0; const ok=(a,b)=>{n++;if(!b){bad++;console.log('FAIL',a)}};
+let mode='ok'; globalThis.fetch=async(u,o)=>{seen.push([u,o]);if(mode==='die')throw new Error('x');if(mode==='204')return new Response(null,{status:204});return new Response(mode==='429'?'slow':'{"ac":[]}',{status:mode==='429'?429:200,headers:{'Content-Type':'application/json','Set-Cookie':'a=1'}})};
+const env={ASSETS:{fetch:()=>new Response('page')}},go=(p,o)=>w.fetch(new Request('https://planewindow.app'+p,o),env),up=()=>seen.at(-1)?.[0];
+const T=[['/api/lol/point/43.64/-79.39/25','https://api.adsb.lol/v2/point/43.64/-79.39/25'],['/api/lol/reg/C-ABCD','https://api.adsb.lol/v2/reg/C-ABCD'],['/api/lol/callsign/ACA101','https://api.adsb.lol/v2/callsign/ACA101'],['/api/lol/sqk/7500','https://api.adsb.lol/v2/sqk/7500'],['/api/metar?format=json&ids=CYYZ','https://aviationweather.gov/api/data/metar?format=json&ids=CYYZ'],['/api/metar?format=json&bbox=43.1,-80.1,44.1,-78.7','https://aviationweather.gov/api/data/metar?format=json&bbox=43.1%2C-80.1%2C44.1%2C-78.7']];
+for(const[a,b]of T){const r=await go(a,{headers:{Cookie:'s=1'}});ok(a+' -> '+up(),up()===b&&r.status===200);ok('no cookie passes '+a,!r.headers.get('set-cookie')&&!('Cookie'in seen.at(-1)[1].headers))}
+for(const p of['/api/lol/hex/abc','/api/fi/v2/sqk/7700','/api/lol/','/api/','/api/lol/callsign/a%2f..%2f..','/api/lol/point/1/2/3/4','/api/metarx','/api/lol/https://evil.example']){const k=seen.length,r=await go(p);ok('refuses '+p+' '+r.status,r.status===404&&seen.length===k)}
+{await go('/api/metar?format=json&ids=CYYZ&x=1&bbox=<b>');ok('extra questions dropped',up().endsWith('metar?format=json&ids=CYYZ'))}
+{const k=seen.length,r=await go('/api/metar',{method:'POST',body:'x'});ok('post refused',r.status===405&&seen.length===k)}
+mode='die';ok('dead service says 502',(await go(T[0][0])).status===502);mode='429';ok('busy passes through',(await go(T[0][0])).status===429);mode='204';{const r=await go(T[4][0]);ok('204 passes',r.status===204)}
+ok('pages still served',await(await go('/live/')).text()==='page');console.log(n,'checks,',bad,'failed');
