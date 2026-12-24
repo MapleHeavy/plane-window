@@ -32,9 +32,10 @@ static void both(void (*fn)(int)) { job = fn; xTaskNotifyGive(helper); fn(1); ul
 static float shadePos = 0;   // the window shade: 0 up, 1 all the way down
 static void push(const uint16_t *src, int y0, int rows) {   // src starts at the picture's row 0
   const int per = 2000 / rows, w = PW_W;
-  lcd.setAddrWindow(cfg.flip ? PW_H - y0 - rows : y0, 0, rows, w);
-  for (int done = 0; done < w; done += per) {
-    int cols = min(per, w - done), n = 0;
+  const int c0 = max(0, -cfg.nudge), wide = w;   // nudged one way the picture starts further along the panel, the other way its first columns fall off the edge
+  lcd.setAddrWindow(cfg.flip ? PW_H - y0 - rows : y0, max(0, cfg.nudge), rows, wide - c0);
+  for (int done = c0; done < wide; done += per) {
+    int cols = min(per, wide - done), n = 0;
     for (int c = done; c < done + cols; c++) {
       int px = cfg.flip ? c : w - 1 - c; const uint16_t *s = src + (cfg.flip ? y0 + rows - 1 : y0) * w + px; int step = cfg.flip ? -w : w;
       if (shadePos > 0) for (int r = 0; r < rows; r++, s += step) { uint16_t v = pw_shade_over(*s, px, cfg.flip ? y0 + rows - 1 - r : y0 + r); strip[n++] = (uint16_t)(v << 8 | v >> 8); }
@@ -169,13 +170,13 @@ static void tap(int x, int y) {
 }
 static void swipe(int dir) { int m = mode == LISTVIEW ? LIVE : mode; m = (m + dir + BOARDS) % BOARDS; if (m == TRACK && !cfg.trackFlight[0]) m += dir; go(m); }   // no flight to track, no board for it
 static void touchPoll() {
-  static uint32_t last = 0; static bool down = false, pull = false; static int x0, y0, x1, moved; static uint32_t t0; if (millis() - last < 15) return; last = millis();
+  static uint32_t last = 0; static bool down = false, pull = false; static int x0, y0, x1, moved; static uint32_t t0; static float sy; if (millis() - last < 15) return; last = millis();
   TOUCHINFO ti; bool hit = touch.getSamples(&ti) > 0 && ti.count > 0;
   if (hit) {
-    int X = ti.x[0], Y = ti.y[0]; if (cfg.flip != cfg.touchFlip) { X = PW_H - 1 - X; Y = PW_W - 1 - Y; }
+    int X = ti.x[0], Y = ti.y[0]; if (cfg.flip == cfg.touchFlip) { X = PW_H - 1 - X; Y = PW_W - 1 - Y; }   // the touch layer on this board is mounted the other way up from the picture
     int py = constrain(X, 0, PW_H - 1), px = constrain(PW_W - 1 - Y, 0, PW_W - 1); lastTouch = millis();
     if (!down) { down = true; pull = false; x0 = x1 = px; y0 = py; moved = 0; t0 = millis(); }
-    else if (pull || (y0 < 110 && py - y0 > 22 && py - y0 > abs(px - x0) * 5 / 4 && online && !asleep && !paper() && shade == SH_UP)) { pull = true; shade = SH_HELD; shadePos = constrain(py / (float)PW_H, 0.02f, 0.97f); }
+    else if (pull || (y0 < 110 && py - y0 > 22 && py - y0 > abs(px - x0) * 5 / 4 && online && !asleep && !paper() && shade == SH_UP)) { if (!pull) sy = py; sy += (py - sy) * .45f; pull = true; shade = SH_HELD; shadePos = constrain(sy / (float)PW_H, 0.02f, 0.97f); }   // eased, because the touch chip wobbles a few pixels
     else { int dx = px - x1; moved += abs(dx) + abs(py - y0) / 8; x1 = px; if (y0 < PW_SKY && !paper() && !asleep) pw_drag(dx); }
   } else if (down && millis() - lastTouch > 60) {
     down = false; if (pull) { pull = false; if (shadePos > .45f) { shadeGo(SH_FALLING); wantSleep = true; } else shadeGo(SH_RISING); return; }
@@ -192,7 +193,7 @@ static WiFiManager wm;
 #define EMERG_HURRY 1
 #endif
 static void netLoop(void *) {
-  WiFi.mode(WIFI_STA); WiFi.setHostname("planewindow"); wm.setConfigPortalBlocking(false); wm.setTitle("Plane window"); wm.setClass("invert"); wm.setShowInfoUpdate(false);
+  WiFi.mode(WIFI_STA); WiFi.setHostname("planewindow"); wm.setConfigPortalBlocking(false); wm.setTitle("Plane window"); wm.setClass("invert"); wm.setShowInfoUpdate(false); wm.setScanDispPerc(true); wm.setMinimumSignalQuality(10);
   if (!wm.autoConnect("PlaneWindow")) portal = true;
   uint32_t portalAt = millis(), nextSky = 0, nextWx = 0, backoff = 0;
   for (;;) {
@@ -280,7 +281,7 @@ draw:
   light(hour >= 7 && hour < 20 ? cfg.bright : cfg.nightBright);
   // draw a frame and send only what changed
   static bool shaded = false; shadeStep(now); if (shadePos > 0) shaded = true;
-  pw_tick(now); int d = pw_dirty(); if (shaded) d = 2; if (shadePos <= 0) shaded = false; push(skyFast ? skyFast : fb, 0, PW_SKY);
+  pw_tick(now); int d = pw_dirty(); if (shaded) d = 2; { static int nudged = 0; if (nudged != cfg.nudge) { nudged = cfg.nudge; lcd.fillScreen(0); d = 2; } } if (shadePos <= 0) shaded = false; push(skyFast ? skyFast : fb, 0, PW_SKY);
   if (d == 2 || (d == 1 && now - boardAt > 180)) { boardAt = now; pushBoard(); }
   frames++; if (now - fpsAt >= 10000) { Serial.printf("[draw] %.1f frames a second\n", frames * 1000.f / (now - fpsAt)); frames = 0; fpsAt = now; }
   uint32_t took = millis() - now; if (took < 38) delay(38 - took); else delay(1);
