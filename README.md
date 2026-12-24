@@ -84,7 +84,7 @@ It's free. If you want to chip in, there's a [tip jar on Ko-fi](https://ko-fi.co
 
 ## Thanks
 
-Made by [Railcar5079](https://github.com/Railcar5079) and [Claude](https://claude.com).
+Made by [MapleHeavy](https://github.com/MapleHeavy) and [Claude](https://claude.com).
 
 Inspired by [PlaneRadar](https://github.com/brokosz/PlaneRadar), which runs on the same screen, and by [Halo F1](https://halof1.com). None of their code is used here. The screen and touch drivers are Larry Bank's. The lettering is Barlow Condensed and Caveat.
 
