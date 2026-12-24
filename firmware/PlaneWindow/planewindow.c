@@ -26,29 +26,29 @@ static uint32_t mixc(uint32_t a,uint32_t b,float t){int k=(int)(t*256);uint32_t 
 /* ---------- airlines: plain colour schemes, no logos ---------- */
 typedef struct{const char*icao,*iata,*name,*title;uint32_t body,belly;float line,wave;uint32_t t1,t2,t3;uint8_t pat,wrap;uint32_t eng,wl,ink,cheat;uint8_t mask;}Livery;
 // Tail patterns, all plain shapes and never an airline's logo.
-enum{SOLID,SWEEP,FLAG3,DISC,STRIPES,BARS,RIBBON,RING,FACET,BAND,LEAF};
+enum{SOLID,SWEEP,FLAG3,DISC,STRIPES,BARS,RIBBON,RING,FACET,BAND,LEAF,CROSS};
 // wrap: 0 tail only, 1 colour runs down the rear fuselage, 2 same with a second-colour edge.  cheat: thin line along the belly paint
 static const Livery LV[]={
 {"ACA","AC","AIR CANADA","AIR CANADA",0xf6f7f8,0x17191c,-.46f,.10f,0x17191c,0xd8232a,0,LEAF,0,0x17191c,0xd8232a,0x17191c,0,1},
 {"JZA","AC","AIR CANADA EXP","AIR CANADA",0xf6f7f8,0x17191c,-.46f,.10f,0x17191c,0xd8232a,0,LEAF,0,0xf0f1f2,0x17191c,0x17191c,0,1},
-{"ROU","AC","ROUGE","ROUGE",0xf6f7f8,0xe6e8ea,-.6f,0,0xb8182c,0x7d1020,0xd8404c,SWEEP,1,0xb8182c,0xb8182c,0xb8182c,0,0},
-{"WJA","WS","WESTJET","WESTJET",0xf7f8f9,0xe3e7ea,-.55f,0,0x0c3c60,0x12a5a0,0x0a6f8c,FACET,2,0xf7f8f9,0x12a5a0,0x0c3c60,0,0},
+{"ROU","AC","ROUGE","^ROUGE",0xf6f7f8,0xe6e8ea,-.6f,0,0xb8182c,0x7d1020,0xd8404c,SWEEP,1,0xb8182c,0xb8182c,0xb8182c,0,0},
+{"WJA","WS","WESTJET","^WESTJET",0xf7f8f9,0xe3e7ea,-.55f,0,0x0c3c60,0x12a5a0,0x0a6f8c,FACET,2,0xf7f8f9,0x12a5a0,0x0c3c60,0,0},
 {"POE","PD","PORTER","PORTER",0xf7f8f9,0x172b4d,-.62f,0,0x172b4d,0x2a4674,0,SWEEP,1,0x172b4d,0x172b4d,0x172b4d,0x8a97ab,0},
 {"PTR","PD","PORTER","PORTER",0xf7f8f9,0x172b4d,-.62f,0,0x172b4d,0x2a4674,0,SWEEP,1,0x172b4d,0x172b4d,0x172b4d,0x8a97ab,0},
 {"TSC","TS","AIR TRANSAT","TRANSAT",0xf5f7f9,0x1b4f94,-.5f,.22f,0x173f7a,0x49a5dc,0x8fd0ee,FACET,2,0x173f7a,0x49a5dc,0x173f7a,0x49a5dc,0},
-{"FLE","F8","FLAIR","FLAIR",0xf7f8f9,0xf0f1f2,-.7f,0,0x131417,0x9bd32b,0,SWEEP,2,0x9bd32b,0x9bd32b,0x131417,0,0},
-{"DAL","DL","DELTA","DELTA",0xf6f7f9,0x14264e,-.5f,.06f,0x14264e,0xc8203a,0x8f1730,FACET,0,0x14264e,0x14264e,0x14264e,0,0},
-{"EDV","DL","DELTA CONNECT","DELTA",0xf6f7f9,0x14264e,-.5f,.06f,0x14264e,0xc8203a,0x8f1730,FACET,0,0xf6f7f9,0x14264e,0x14264e,0,0},
-{"UAL","UA","UNITED","UNITED",0xf6f7f9,0xaab3bd,-.32f,.26f,0x0f3f97,0x0a2a66,0x3f7fd6,SWEEP,2,0x0f3f97,0x0f3f97,0x0f3f97,0x0f3f97,0},
-{"AAL","AA","AMERICAN","AMERICAN",0xd6dade,0xbcc2c9,-.55f,0,0x1f55a5,0xc22032,0xeef0f2,STRIPES,0,0xd6dade,0xd6dade,0x35506f,0,0},
-{"UAE","EK","EMIRATES","EMIRATES",0xf8f7f3,0xf0eee8,-.75f,0,0xc4242b,0x1b7a44,0x17181b,FLAG3,0,0xf8f7f3,0xc4242b,0xb08a36,0,0},
-{"DLH","LH","LUFTHANSA","LUFTHANSA",0xf7f8f9,0xe4e7ea,-.72f,0,0x0c1c46,0xf7f8f9,0,RING,1,0xe4e7ea,0xf7f8f9,0x0c1c46,0,0},
+{"FLE","F8","FLAIR","^FLAIR",0xf7f8f9,0xf0f1f2,-.7f,0,0x131417,0x9bd32b,0,SWEEP,2,0x9bd32b,0x9bd32b,0x131417,0,0},
+{"DAL","DL","DELTA","^DELTA",0xf6f7f9,0x14264e,-.5f,.06f,0x14264e,0xc8203a,0x8f1730,FACET,0,0x14264e,0x14264e,0x14264e,0,0},
+{"EDV","DL","DELTA CONNECT","^DELTA",0xf6f7f9,0x14264e,-.5f,.06f,0x14264e,0xc8203a,0x8f1730,FACET,0,0xf6f7f9,0x14264e,0x14264e,0,0},
+{"UAL","UA","UNITED","^UNITED",0xf6f7f9,0xaab3bd,-.32f,.26f,0x0f3f97,0x0a2a66,0x3f7fd6,SWEEP,2,0x0f3f97,0x0f3f97,0x0f3f97,0x0f3f97,0},
+{"AAL","AA","AMERICAN","^AMERICAN",0xd6dade,0xbcc2c9,-.55f,0,0x1f55a5,0xc22032,0xeef0f2,STRIPES,0,0xd6dade,0xd6dade,0x35506f,0,0},
+{"UAE","EK","EMIRATES","^EMIRATES",0xf8f7f3,0xf0eee8,-.75f,0,0xc4242b,0x1b7a44,0x17181b,FLAG3,0,0xf8f7f3,0xc4242b,0xb08a36,0,0},
+{"DLH","LH","LUFTHANSA","^LUFTHANSA",0xf7f8f9,0xe4e7ea,-.72f,0,0x0c1c46,0xf7f8f9,0,RING,1,0xe4e7ea,0xf7f8f9,0x0c1c46,0,0},
 {"BAW","BA","BRITISH AIR","BRITISH",0xf6f7f9,0x13265a,-.38f,.10f,0x13265a,0xc8202f,0xf2f4f7,RIBBON,0,0x13265a,0x13265a,0x13265a,0,0},
-{"AFR","AF","AIR FRANCE","AIRFRANCE",0xf8f9fa,0xf0f2f4,-.75f,0,0xf5f6f8,0x1b2f6b,0xd3222f,BARS,0,0xf5f6f8,0xf5f6f8,0x1b2f6b,0,0},
-{"KLM","KL","KLM","KLM",0x3aa8e0,0xeef1f4,-.12f,.08f,0xf6f8fa,0x3aa8e0,0,BAND,0,0x3aa8e0,0xf6f8fa,0xf6f8fa,0x12386b,0},
-{"FDX","FX","FEDEX","FEDEX",0xf6f7f8,0xe6e8ea,-.7f,0,0x43277f,0xf06a1e,0,SOLID,1,0xf6f7f8,0x43277f,0x43277f,0,0},
+{"AFR","AF","AIR FRANCE","AIR FRANCE",0xf8f9fa,0xf0f2f4,-.75f,0,0xf5f6f8,0x1b2f6b,0xd3222f,BARS,0,0xf5f6f8,0xf5f6f8,0x1b2f6b,0,0},
+{"KLM","KL","KLM","^KLM",0x3aa8e0,0xeef1f4,-.12f,.08f,0xf6f8fa,0x3aa8e0,0,BAND,0,0x3aa8e0,0xf6f8fa,0xf6f8fa,0x12386b,0},
+{"FDX","FX","FEDEX","^FED|EX",0xf6f7f8,0xe6e8ea,-.7f,0,0x43277f,0xf06a1e,0,SOLID,1,0xf6f7f8,0x43277f,0x43277f,0,0},
 {"UPS","5X","UPS","UPS",0xf6f7f8,0x9aa1a9,-.55f,0,0x432716,0xf0ab1c,0,BAND,2,0x9aa1a9,0x432716,0x432716,0xf0ab1c,0},
-{"CJT","W8","CARGOJET","CARGOJET",0xf6f7f8,0xe2e4e6,-.6f,0,0x1c1d20,0xe0a020,0,SWEEP,2,0xf6f7f8,0x1c1d20,0x1c1d20,0,0},
+{"CJT","W8","CARGOJET","^CARGOJET",0xf6f7f8,0xe2e4e6,-.6f,0,0x1c1d20,0xe0a020,0,SWEEP,2,0xf6f7f8,0x1c1d20,0x1c1d20,0,0},
 };
 enum{WING,REAR,PROP,WARBIRD,LOWP,HIJET,HELI,SLEIGH};
 typedef struct{const char*code,*name;float len,span,w,h;uint8_t n,mount,ttail,let,decks;float sweep,er;}Shape;
@@ -58,19 +58,63 @@ static int isanta(const char*type){return !strcmp(type,"SLEI");}
 static const Shape*shape(const PwFlight*f){if(isanta(f->type))return &SANTA;for(unsigned i=0;i<sizeof SH/sizeof*SH;i++)if(!strcmp(f->type,SH[i].code))return SH+i;
   const char*t="B738";switch(f->cat[0]=='A'||f->cat[0]=='B'?f->cat[1]:0){case'1':t="C172";break;case'2':t="C56X";break;case'3':t="A320";break;case'4':t="B752";break;case'5':t="B772";break;case'7':t="B407";}
   for(unsigned i=0;i<sizeof SH/sizeof*SH;i++)if(!strcmp(t,SH[i].code))return SH+i;return SH;}
+// is x one of the words in a list like "N1A N2A"
+static int among(const char*list,const char*x){size_t n=strlen(x);if(!n)return 0;for(const char*p=list;(p=strstr(p,x));p+=n)if((p==list||p[-1]==' ')&&(!p[n]||p[n]==' '))return 1;return 0;}
+// reg can hold several tail numbers that share one paint job
 static const struct{const char*reg;Livery l;}FAME[]={
 {"N767CJ",{"DRK","","AIR DRAKE","AIR DRAKE",0x8fd0f2,0x8fd0f2,-2,0,0x8fd0f2,0xffffff,0,SOLID,0,0x8fd0f2,0x8fd0f2,0x1f3b5c,0,2}},
 {"330002",{"CF1","","CAN FORCE ONE","CANADA",0xf6f6f4,0xc4202e,-.55f,.10f,0xf6f6f4,0xc4202e,0xf6f6f4,BAND,0,0xf6f6f4,0xf6f6f4,0x20242a,0x20242a,0}},
 {"C-GNBN",{"TCA","AC","TRANS-CANADA","TRANS-CANADA",0xf6f6f4,0xc9ced3,-.30f,0,0xf6f6f4,0xc4202e,0xc4202e,BARS,0,0xc9ced3,0xf6f6f4,0xc4202e,0xc4202e,0}},
 {"C-GVRA",{"VRA","","VERA LANCASTER","",0x4d5138,0x17181a,-.15f,0,0x4d5138,0x5f4a34,0,SOLID,0,0x2b2d2b,0x4d5138,0x9a3a30,0,3}},
 {"82-8000",{"AF1","","AIR FORCE ONE","U.S.A.",0xf4f5f6,0x8fc1dd,-.25f,.12f,0xf4f5f6,0x23508c,0x23508c,BAND,0,0x8fc1dd,0xf4f5f6,0x1c2c44,0x23508c,0}},
-{"92-9000",{"AF1","","AIR FORCE ONE","U.S.A.",0xf4f5f6,0x8fc1dd,-.25f,.12f,0xf4f5f6,0x23508c,0x23508c,BAND,0,0x8fc1dd,0xf4f5f6,0x1c2c44,0x23508c,0}}};
+{"92-9000",{"AF1","","AIR FORCE ONE","U.S.A.",0xf4f5f6,0x8fc1dd,-.25f,.12f,0xf4f5f6,0x23508c,0x23508c,BAND,0,0x8fc1dd,0xf4f5f6,0x1c2c44,0x23508c,0}},
+{"10+01 10+02 10+03",{"","","GERMAN AIR FRC","DEUTSCHLAND",0xf6f7f8,0xd9dde2,-0.5f,0,0x17181a,0xd81e2c,0xf2c41b,FLAG3,0,0xf6f7f8,0xf6f7f8,0x17181a,0x17181a,0}},
+{"80-1111 80-1112",{"","","JAPAN AIR FRC","JAPAN",0xf6f7f8,0xe3e6e9,-0.6f,0.1f,0xf6f7f8,0xc8202f,0x000000,DISC,0,0xf6f7f8,0xf6f7f8,0x17181a,0xc8202f,0}},
+{"F-RARF",{"","","COTAM FRANCE","FRANCE",0xf6f7f8,0xe3e6e9,-0.7f,0,0xf6f7f8,0x1b2f6b,0xd3222f,BARS,0,0xf6f7f8,0xf6f7f8,0x1b2f6b,0x000000,0}},
+{"ZZ336 G-GBNI",{"","","UK GOVERNMENT","UNITED KINGDOM",0xf6f7f8,0xe3e6e9,-0.6f,0,0x13265a,0xc8202f,0xf2f4f7,RIBBON,0,0xf6f7f8,0xf6f7f8,0xb08a36,0x000000,0}},
+{"K7066 K7067",{"","","AIR INDIA ONE","INDIA",0xf6f7f8,0xe3e6e9,-0.6f,0,0xf08a24,0xf6f7f8,0x1b7a44,FLAG3,0,0xf6f7f8,0xf6f7f8,0x17181a,0xf08a24,0}},
+{"A62-001 A62-002",{"","","AUSTRALIA GOVT","AUSTRALIA",0xf6f7f8,0xc9ced3,-0.5f,0,0xf6f7f8,0x13265a,0x000000,BAND,0,0xf6f7f8,0xf6f7f8,0x13265a,0x000000,0}},
+{"10001",{"","","KOREA CODE ONE","KOREA",0xf6f7f8,0xe3e6e9,-0.5f,0,0xf6f7f8,0x1a3d7c,0x000000,BAND,0,0xf6f7f8,0xf6f7f8,0x1a3d7c,0xc8202f,0}},
+{"PH-GOV",{"","","DUTCH GOVT","NEDERLAND",0xf6f7f8,0xe3e6e9,-0.6f,0,0xf6f7f8,0xae1c28,0x21468b,BARS,0,0xf6f7f8,0xf6f7f8,0x21468b,0x000000,0}},
+{"MM62243 MM62209",{"","","ITALIA GOVT","ITALIA",0xf6f7f8,0xe3e6e9,-0.6f,0,0xf6f7f8,0x1b7a44,0xc8202f,BARS,0,0xf6f7f8,0xf6f7f8,0x1c2c44,0x000000,0}},
+{"TC-TRK",{"","","TURKIYE GOVT","TURKIYE",0xf6f7f8,0xe3e6e9,-0.5f,0,0xc8102e,0xf6f7f8,0x000000,RING,0,0xf6f7f8,0xc8102e,0xc8102e,0xc8102e,0}},
+{"4X-ISR",{"","","WING OF ZION","ISRAEL",0xf6f7f8,0xe3e6e9,-0.5f,0,0xf6f7f8,0x1d3f91,0x000000,BAND,0,0xf6f7f8,0xf6f7f8,0x1d3f91,0x1d3f91,0}},
+{"98-0001 98-0002 99-0003 99-0004 09-0015",{"","","USAF C-32","U.S.A.",0xf4f5f6,0x8fc1dd,-0.25f,0.12f,0xf4f5f6,0x23508c,0x23508c,BAND,0,0x8fc1dd,0xf4f5f6,0x1c2c44,0x23508c,0}},
+{"73-1676 73-1677 74-0787 75-0125",{"-","","NIGHTWATCH","U.S.A.",0xf4f5f6,0xe3e6e9,-0.45f,0,0xf4f5f6,0x1c2c44,0x000000,SOLID,0,0xf4f5f6,0xf4f5f6,0x1c2c44,0x1c2c44,0}},
+{"N915NN",{"","","TWA RETRO","TRANS WORLD",0xf6f7f8,0xeef0f2,-0.05f,0,0xc8202f,0xf6f7f8,0x000000,SOLID,0,0xf6f7f8,0xf6f7f8,0xc8202f,0xc8202f,0}},
+{"N742PS",{"","","PSA RETRO","PSA",0xf6f7f8,0xeef0f2,-0.05f,0,0xf6f7f8,0xe8452c,0xe91e63,BARS,0,0xf6f7f8,0xf6f7f8,0x17181a,0xf26522,0}},
+{"N744P N837EX",{"","","PIEDMONT RETRO","PIEDMONT",0xf6f7f8,0xeef0f2,-0.05f,0,0x1f4e9c,0xf6f7f8,0x000000,SOLID,0,0xf6f7f8,0xf6f7f8,0x1f4e9c,0x1f4e9c,0}},
+{"N745VJ",{"","","ALLEGHENY RTRO","ALLEGHENY",0xf6f7f8,0xeef0f2,-0.05f,0,0x1f4e9c,0xc8202f,0x000000,SWEEP,0,0xf6f7f8,0xf6f7f8,0x1f4e9c,0xc8202f,0}},
+{"N838AW",{"","","AMERICA WEST","AMERICA WEST",0xf6f7f8,0xe3e6e9,-0.6f,0,0x00877f,0xc8202f,0xf6f7f8,SWEEP,0,0xf6f7f8,0x00877f,0x00877f,0x000000,0}},
+{"N916NN",{"","","RENO AIR RETRO","RENO AIR",0xf6f7f8,0xe3e6e9,-0.6f,0,0x00877f,0x5b2a86,0xc8202f,FACET,0,0xf6f7f8,0x5b2a86,0x5b2a86,0x000000,0}},
+{"N917NN",{"","","AIRCAL RETRO","AIRCAL",0xf6f7f8,0xeef0f2,-0.05f,0,0xf2b21b,0xf26522,0xc8202f,FLAG3,0,0xf6f7f8,0xf6f7f8,0xc8202f,0xf26522,0}},
+{"N951AA",{"","","AA ASTROJET","AMERICAN",0xc9ced3,0xc9ced3,-0.05f,0,0xc9ced3,0xc8202f,0x000000,BAND,0,0xc9ced3,0xc9ced3,0xc8202f,0xc8202f,0}},
+{"N804NN",{"","","AMERICAN 100","AMERICAN",0xc9ced3,0xc9ced3,-0.05f,0,0xc9ced3,0xf26522,0x1c2b4d,BARS,0,0xc9ced3,0xc9ced3,0x1c2b4d,0xf26522,0}},
+{"N578UW",{"","","US AIRWAYS RTR","US AIRWAYS",0x1c2b4d,0xb9bec4,-0.35f,0,0x1c2b4d,0xc8202f,0x000000,SOLID,0,0x1c2b4d,0x1c2b4d,0xf6f7f8,0xc8202f,0}},
+{"D-ABYT D-AISZ",{"","","LUFTHANSA RTRO","LUFTHANSA",0xf6f7f8,0xb9bec4,-0.1f,0,0x0c1c46,0xf9ba00,0x000000,DISC,0,0xb9bec4,0xf6f7f8,0x0c1c46,0x0c1c46,0}},
+{"D-AING",{"","","LUFTHANSA 100","^LUFTHANSA",0x0c1c46,0x0c1c46,-2,0,0x0c1c46,0xf6f7f8,0x000000,RING,0,0x0c1c46,0x0c1c46,0xf6f7f8,0x000000,0}},
+{"VH-XZP VH-VXQ",{"","","RETRO ROO","QANTAS",0xf6f7f8,0xeef0f2,-0.05f,0,0xe0001b,0xf6f7f8,0x000000,SOLID,0,0xf6f7f8,0xf6f7f8,0x17181a,0xe0001b,0}},
+{"HL8041",{"","","BOUND FOR MORE","^KOREAN",0x14254f,0x14254f,-2,0,0x14254f,0x86bfe4,0x000000,RING,0,0x14254f,0x14254f,0xf6f7f8,0x000000,0}},
+{"VT-TNS",{"","","AIR INDIA 70S","AIR-INDIA",0xf6f7f8,0xeef0f2,-0.05f,0,0xc8202f,0xf6f7f8,0x000000,SOLID,0,0xf6f7f8,0xf6f7f8,0xc8202f,0xc8202f,0}}};
+// Paint that goes with the kind of plane, whoever is flying it. rare: 2 famous, 1 worth a look
+static const struct{const char*types;uint8_t rare;Livery l;}KIND[]={
+{"BLCF",2,{"-","","DREAMLIFTER","DREAMLIFTER",0xf6f7f8,0x1d4ea0,-0.55f,0.2f,0x1d4ea0,0x4aa3e0,0x7fc4ee,SWEEP,2,0xf6f7f8,0x1d4ea0,0x1d4ea0,0x4aa3e0,0}},
+{"A337 A3ST",2,{"-","","BELUGA","BELUGA",0xf6f7f8,0x12305a,-0.6f,0.15f,0x12305a,0x4aa3e0,0x1f6fc4,FACET,1,0xf6f7f8,0x12305a,0x12305a,0x000000,0}},
+{"SGUP",2,{"-","","SUPER GUPPY","NASA",0xf6f7f8,0xe3e6e9,-0.5f,0,0xf6f7f8,0x0b3d91,0x000000,BAND,0,0xf6f7f8,0xf6f7f8,0x0b3d91,0x0b3d91,0}},
+{"CL41",2,{"","","SNOWBIRDS","",0xf6f7f8,0xd81e2c,-0.05f,0.1f,0xf6f7f8,0xd81e2c,0x1f4e9c,BARS,0,0xf6f7f8,0xd81e2c,0x000000,0x1f4e9c,0}},
+{"CL2T CL2P",1,{"-","","WATER BOMBER","",0xf7c31a,0xd81e2c,-0.5f,0,0xf7c31a,0xd81e2c,0x000000,BAND,0,0xf7c31a,0xd81e2c,0x17181a,0x17181a,0}},
+{"B17",2,{"-","","FLYING FORT","",0x5a5d3c,0x8a8f94,-0.3f,0,0x5a5d3c,0x5a5d3c,0x000000,SOLID,0,0x5a5d3c,0x5a5d3c,0x000000,0x000000,0}},
+{"B29",2,{"-","","SUPERFORTRESS","",0xc9ced3,0xc9ced3,-2,0,0xc9ced3,0x17181a,0x000000,BAND,0,0xc9ced3,0xc9ced3,0x000000,0x000000,0}}};
+static const Livery NASA={"","","NASA","NASA",0xf6f7f8,0xe3e6e9,-0.55f,0,0xf6f7f8,0x0b3d91,0x000000,BAND,0,0xf6f7f8,0xf6f7f8,0x0b3d91,0x0b3d91,0};
 static const Livery PRIV={"","","PRIVATE","",0xf5f4ef,0x4d5661,-.52f,.12f,0xf5f4ef,0x8c2f39,0x4d5661,BARS,0,0xf5f4ef,0x4d5661,0,0x8c2f39,0};
 static const Livery NICK={"","","SANTA CLAUS","",0xb3202a,0xb3202a,-2,0,0xb3202a,0xffffff,0,SOLID,0,0xb3202a,0xb3202a,0,0,0};
+static int isnasa(const PwFlight*f){return (!strncmp(f->callsign,"NASA",4)&&f->callsign[4]>='0'&&f->callsign[4]<='9')||among("N577NA N426NA N926NA N927NA N928NA",f->reg);}
 static Livery gen; static char gname[15];
 static Livery prv;
 static const Livery*livery(const PwFlight*f){const char*cs=f->callsign,*reg=f->reg;if(isanta(f->type))return &NICK;
-  for(unsigned i=0;i<sizeof FAME/sizeof*FAME;i++)if(!strcmp(reg,FAME[i].reg))return&FAME[i].l;
+  for(unsigned i=0;i<sizeof FAME/sizeof*FAME;i++)if(among(FAME[i].reg,reg))return&FAME[i].l;
+  for(unsigned i=0;i<sizeof KIND/sizeof*KIND;i++)if(among(KIND[i].types,f->type))return&KIND[i].l;
+  if(isnasa(f))return&NASA;
   if((!strncmp(reg,"C-GYN",5)&&!strcmp(f->type,"A139"))||(!strncmp(reg,"C-GRX",5)&&!strcmp(f->type,"PC12")))cs="ORN1"; // Ontario air ambulance
   int al=1;for(int i=0;i<3;i++)if(cs[i]<'A'||cs[i]>'Z')al=0;
   if(al&&cs[3]>='0'&&cs[3]<='9'){for(unsigned i=0;i<sizeof LV/sizeof*LV;i++)if(!strncmp(cs,LV[i].icao,3))return LV+i;for(unsigned i=0;i<sizeof LV2/sizeof*LV2;i++)if(!strncmp(cs,LV2[i].icao,3))return LV2+i;}
@@ -83,8 +127,10 @@ static const Livery*livery(const PwFlight*f){const char*cs=f->callsign,*reg=f->r
 int pw_rarity(const PwFlight*f){ // 3 Nomadic (or Santa), 2 famous, 1 rare visitor
   if(isanta(f->type))return 3;
   if(!strncmp(f->callsign,"OMD",3)&&f->callsign[3]>='0'&&f->callsign[3]<='9')return 3;
-  for(unsigned i=0;i<sizeof FAME/sizeof*FAME;i++)if(!strcmp(f->reg,FAME[i].reg))return 2;
-  static const char*T[]={"A388","B748","B744","B742","A124","A343","A346","MD11","C17","C130","C30J","C295","K35R","LANC","H47","DHC2"};
+  for(unsigned i=0;i<sizeof FAME/sizeof*FAME;i++)if(among(FAME[i].reg,f->reg))return 2;
+  for(unsigned i=0;i<sizeof KIND/sizeof*KIND;i++)if(among(KIND[i].types,f->type))return KIND[i].rare;
+  if(isnasa(f))return 2;
+  static const char*T[]={"A388","B748","B744","B742","A124","A343","A346","MD11","C17","C130","C30J","C295","K35R","LANC","H47","DHC2","DC3","P3","C5M","B52","E3TF","E6","U2","WB57","CONI","CAT","A400"};
   for(unsigned i=0;i<sizeof T/sizeof*T;i++)if(!strcmp(f->type,T[i]))return 1;
   return !strncmp(f->callsign,"CFC",3)||!strncmp(f->callsign,"RCH",3);}
 
@@ -197,8 +243,12 @@ static void build(void){if(S->mount==SLEIGH){sleigh();return;}
 static int chi(char c){static uint8_t T[128];if(!T['A'])for(int i=0;i<PW_NCH;i++)T[(int)PW_CH[i]]=(uint8_t)i;if(c>='a'&&c<='z')c-=32;return c<0?0:T[(int)c];}
 
 static float DIRN=1;static char REG[10];
+// Name on the side. A leading ^ makes it billboard size, and a | switches to the second tail colour (FED|EX).
+static const char*TTL;static int TN,TSP;static float TV0,TV1,TA0,TAD,THC;
+static void titled(void){const char*t=L->title;float k=1;if(*t=='^'){t++;k=1.5f;}TTL=t;TN=(int)strlen(t);const char*b=strchr(t,'|');TSP=b?(int)(b-t):99;if(b)TN--;if(TN>9||S->decks>1)k=1; // two decks of windows leave no room for a big one
+  TV0=.52f-.28f*k;TV1=.52f+.28f*k;TA0=asinf(TV0);TAD=asinf(TV1)-TA0;THC=.62f*k;}
 static int freight(void){static const Livery*was;static int yes;if(L!=was||L==&prv||L==&gen){was=L;yes=L->mask==3;static const char T[]="FDX UPS CJT MAL GTI PAC CKS CLX NCA GEC ABX ATN DHK DAE SOO ADB RCH";
-  if(L->icao[0]&&strstr(T,L->icao))yes=1;}return yes;}
+  if(L->icao[0]=='-'||(L->icao[0]&&strstr(T,L->icao)))yes=1;}return yes;} // a - marks paint for a plane with no cabin windows
 static uint32_t special(uint32_t c,float x,float y){ // x,y in metres on the skin
   if(L->mask==2){float n=sinf(x*.55f+1.3f*sinf(y*.9f))+sinf(x*.31f-y*1.1f+2)+.55f*sinf(x*1.7f+y*1.9f);return n>1.05f?0xffffff:n>.75f?mixc(c,0xffffff,.55f):c;}
   if(L->mask==3){float n=sinf(x*.75f+1.6f*sinf(y*.8f))+sinf(x*.42f+y*1.3f+1);return n>.25f?L->t2:c;}return c;}
@@ -214,7 +264,7 @@ static uint32_t paint_tail(float u,float v){
   float d=v+u*.42f;switch(L->pat){
   case SWEEP:{float e=v+.55f*(1-u)*(1-u)-.10f*u;return e>.98f?L->t2:e>.90f&&L->t3?L->t3:L->t1;}
   case FLAG3:{float e=d+.05f*sinf(u*7);return e<.50f?L->t1:e<.86f?L->t2:L->t3;}
-  case DISC:case RING:{float a=(u-.50f)*.105f*S->len,b=(v-.55f)*1.4f*S->h,q=(a*a+b*b)/(S->h*S->h*.105f);return q<1&&(L->pat==DISC||q>.70f)?L->t2:L->t1;}
+  case DISC:case RING:case CROSS:{float a=(u-.50f)*.105f*S->len,b=(v-.55f)*1.4f*S->h,k=S->h*S->h*.105f,q=(a*a+b*b)/k;if(L->pat==CROSS){a*=a/k;b*=b/k;return (a<.07f&&b<.78f)||(b<.07f&&a<.78f)?L->t2:L->t1;}return q<1&&(L->pat==DISC||q>.70f)?L->t2:L->t1;}
   case LEAF:return leaf(u,v);
   case STRIPES:{int k=(int)((v+.05f)*11);return k&1?L->t3:(k>>1)&1?L->t2:L->t1;}
   case BARS:{float e=v*.9f+(1-u)*.55f;return e<.42f?L->t2:e<.48f?L->t1:e<.62f?L->t2:e<.70f?L->t1:e<.76f?L->t3:L->t1;}
@@ -245,9 +295,9 @@ static uint32_t skin(int p,float u,float v,int*lit){
     if(L->mask==1&&k>.10f&&k<.64f&&v>lo-.09f&&v<hi+.08f)return 0x17191c;
     static const float DR[]={0,.36f,.60f,.80f};for(int i=L->mask==3?4:len<17?3:0;i<4;i++){float x=(u-(i?DR[i]:nl*1.28f))*len;if(fabsf(x)<.55f&&v>-.22f&&v<.27f){if(fabsf(x)>.33f||v>.20f||v<-.16f)c=mixc(c,0x30363d,.38f);return c;}}
     }
-    int n=(int)strlen(L->title);if(S->decks==4)n=0;if(n&&v>.24f&&v<.80f){float hc=.62f*S->h/2,cw=hc*.60f/len,u0=S->decks==3?.43f:nl*1.75f;if(n*cw>.42f)cw=.42f/n; // name on the side
-      float q=(u-u0)/cw;if(q>=0&&q<n){if((p==FUSB?1:-1)*DIRN<0)q=n-q-1e-3f;int i=(int)q;if(i>=0&&i<n){float a=(asinf(v)-.243f)/.684f;int gx=GX(q-i),gy=GY(a);
-        if(gy>=0&&gy<PW_SML_H&&PW_SML[(chi(L->title[i])*PW_SML_H+gy)*PW_SML_W+gx]>105)return L->ink;}if(S->decks>1)return c;}}
+    int n=S->decks==4?0:TN;if(n&&v>TV0&&v<TV1){float hc=THC*S->h/2,cw=hc*.60f/len,u0=S->decks==3?.43f:nl*1.75f;if(n*cw>.42f)cw=.42f/n; // name on the side
+      float q=(u-u0)/cw;if(q>=0&&q<n){if((p==FUSB?1:-1)*DIRN<0)q=n-q-1e-3f;int i=(int)q;if(i>=0&&i<n){int gx=GX(q-i),gy=GY((asinf(v)-TA0)/TAD);
+        if(gy>=0&&gy<PW_SML_H&&PW_SML[(chi(TTL[i+(i>=TSP)])*PW_SML_H+gy)*PW_SML_W+gx]>105)return i>=TSP?L->t2:L->ink;}if(S->decks>1)return c;}}
     if(REG[0]&&v>.20f&&v<.56f){int k2=(int)strlen(REG);float hc=.36f*S->h/2,cw=hc*.62f/len,q=(u-(.785f-k2*cw))/cw; // tail number near the back
       if(q>=0&&q<k2){if((p==FUSB?1:-1)*DIRN<0)q=k2-q-1e-3f;int i=(int)q;if(i>=0&&i<k2){int gx=GX(q-i),gy=GY((asinf(v)-.201f)/.393f);
         if(gy>=0&&gy<PW_SML_H&&PW_SML[(chi(REG[i])*PW_SML_H+gy)*PW_SML_W+gx]>105)return mixc(c,L->ink?L->ink:0x30363d,.85f);}}}
@@ -272,6 +322,7 @@ static Tex*TX,*TB;static int bakerow;
 static uint16_t texel(int p,float u,float v){int lit=0;uint32_t c=skin(p,u,v,&lit);uint16_t q=pack(c>>16,c>>8&255,c&255);return lit?WINKEY:q==WINKEY?q^1:q;}
 #define BAKEROWS (TFH*2+TS*4+1)
 static void bake(int rows){ // fills the spare texture set a few rows at a time
+  titled();
   for(;rows-->0&&bakerow<BAKEROWS;bakerow++){int k=bakerow;
     if(k<TFH*2){int side=k/TFH,y=k%TFH;for(int x=0;x<TFW;x++)TB->fus[side][y*TFW+x]=texel(side?FUSB:FUS,(x+.5f)/TFW,(y+.5f)/(float)TFS-1.02f);}
     else if((k-=TFH*2)<TS)for(int x=0;x<TS;x++)TB->fin[k*TS+x]=texel(FIN,(x+.5f)/TS,(k+.5f)/TS*1.05f-.05f);
@@ -441,7 +492,7 @@ static int mode,phase,hold,PILOT;static uint32_t tshow,RIMC;
 void pw_pilot(int on){PILOT=on;}
 void pw_rim(uint32_t colour){RIMC=colour;}
 // What controllers actually call them, where it isn't just the airline's name.
-static const struct{char icao[4];const char*say;}RADIO[]={{"BAW","SPEEDBIRD"},{"JZA","JAZZ"},{"WEN","ENCORE"},{"TSC","AIR TRANSAT"},{"EDV","ENDEAVOR"},{"AFR","AIRFRANS"},{"PVL","PROVINCIAL"},{"EJA","EXECJET"},{"VJT","VISTA"},{"VJH","VISTA AM"},{"RPA","BRICKYARD"},{"GJS","LINDBERGH"},{"ASH","AIR SHUTTLE"},{"ENY","ENVOY"},{"PDT","PIEDMONT"},{"JIA","BLUE STREAK"},{"VIR","VIRGIN"},{"EIN","SHAMROCK"},{"ICE","ICEAIR"},{"SAS","SCANDINAVIAN"},{"TAP","AIR PORTUGAL"},{"ITY","ITARROW"},{"BEL","BEELINE"},{"RZO","AIR AZORES"},{"TOM","TOMJET"},{"QTR","QATARI"},{"RJA","JORDANIAN"},{"CAL","DYNASTY"},{"ANA","ALL NIPPON"},{"GTI","GIANT"},{"CKS","CONNIE"},{"RCH","REACH"},{"CFC","CANFORCE"},{"NKS","SPIRIT WINGS"},{"ABX","ABEX"},{"CSN","CHINA SOUTHERN"}};
+static const struct{char icao[4];const char*say;}RADIO[]={{"BAW","SPEEDBIRD"},{"JZA","JAZZ"},{"WEN","ENCORE"},{"TSC","AIR TRANSAT"},{"EDV","ENDEAVOR"},{"AFR","AIRFRANS"},{"PVL","PROVINCIAL"},{"EJA","EXECJET"},{"VJT","VISTA"},{"VJH","VISTA AM"},{"RPA","BRICKYARD"},{"GJS","LINDBERGH"},{"ASH","AIR SHUTTLE"},{"ENY","ENVOY"},{"PDT","PIEDMONT"},{"JIA","BLUE STREAK"},{"VIR","VIRGIN"},{"EIN","SHAMROCK"},{"ICE","ICEAIR"},{"SAS","SCANDINAVIAN"},{"TAP","AIR PORTUGAL"},{"ITY","ITARROW"},{"BEL","BEELINE"},{"RZO","AIR AZORES"},{"TOM","TOMJET"},{"QTR","QATARI"},{"RJA","JORDANIAN"},{"CAL","DYNASTY"},{"ANA","ALL NIPPON"},{"GTI","GIANT"},{"CKS","CONNIE"},{"RCH","REACH"},{"CFC","CANFORCE"},{"ABX","ABEX"},{"CSN","CHINA SOUTHERN"},{"EZY","EASY"},{"IGO","IFLY"},{"WZZ","WIZZ AIR"},{"AXM","RED CAP"},{"SAA","SPRINGBOK"},{"VOZ","VELOCITY"},{"MXY","MOXY"},{"NOZ","NORDIC"},{"ANZ","NEW ZEALAND"},{"EXS","CHANNEX"},{"TRA","TRANSAVIA"},{"AEE","AEGEAN"},{"QFA","QANTAS"},{"AKT","ARCTIC"},{"CRQ","CREE"},{"GLR","GLACIER"},{"PCO","PASCO"}};
 static int wide(void){ // 1 heavy, 2 super: the word goes on the end of the callsign
   if(!strcmp(F.type,"A388"))return 2;if(!strncmp(F.cat,"A5",2))return 1;static const char T[]="A306 A310 A332 A333 A337 A338 A339 A342 A343 A345 A346 A359 A35K B742 B744 B748 B762 B763 B764 B772 B77L B77W B779 B788 B789 B78X MD11 DC10 C17 C5M K35R A124 A400";return strlen(F.type)>2&&strstr(T,F.type)!=0;}
 static int kinds(int*k){int n=0;if(F.emerg)k[n++]=5;if(F.lifer)k[n++]=6;k[n++]=0;k[n++]=1;if(F.flew[0])k[n++]=4;if(PILOT&&F.squawk[0])k[n++]=7;if(F.built&&F.reg[0])k[n++]=2;if(!F.flew[0]&&F.reg[0])k[n++]=3;return n;}

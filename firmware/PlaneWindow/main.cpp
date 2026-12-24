@@ -53,7 +53,13 @@ static char rowText[6][16]; static const char *rowPtr[6];
 static void rows(const char *a, const char *b = "", const char *c = "", const char *d = "", const char *e = "", const char *f = "") { const char *r[] = {a, b, c, d, e, f}; for (int i = 0; i < 6; i++) { strlcpy(rowText[i], r[i], 16); rowPtr[i] = rowText[i]; } }
 // The airport's own weather report. Plain words normally, the raw thing in pilot mode.
 static uint32_t airportRim() { const char *c = metar.cat; return !metar.ok ? 0 : !strcmp(c, "VFR") ? 0x2fcf6a : !strcmp(c, "MVFR") ? 0x3a7bff : !strcmp(c, "IFR") ? 0xff3b30 : 0xe052e0; }   // the colours every flight app uses
+// Easter egg: tap the Pearson weather board. A Volga-Dnepr An-124 landed there on 27 Feb 2022, hours before Canada shut its sky to Russian planes, and never left.
+// The airport said in 2022 it bills 74 cents a minute to park, so the tab is that rate times the days.
+static uint32_t eggUntil = 0; static bool eggOn() { if (eggUntil && (int32_t)(eggUntil - millis()) <= 0) eggUntil = 0;   // cleared when it runs out, or it would come back when the clock wraps
+  return eggUntil && (!strcasecmp(cfg.wxAirport, "CYYZ") || !strcasecmp(cfg.wxAirport, "YYZ")); }
+static void fillEgg() { char d[16] = "", b[16] = "NO CLOCK YET"; if (timeOk) { long n = ((long)time(nullptr) + utcOff - 1645920000L) / 86400L; snprintf(d, 16, "%ld DAYS", n); if (millis() / 6000 % 2) strcpy(b, "AND COUNTING"); else snprintf(b, 16, "BILL %.2fM", n * 1065.6 / 1e6); } rows("RA82078", "ANTONOV AN-124", "STUCK AT YYZ", "SINCE FEB 2022", d, b); }
 static void fillAirport() {
+  if (eggOn()) { fillEgg(); return; }
   xSemaphoreTake(lock, portMAX_DELAY); static Airport m; m = metar; xSemaphoreGive(lock); static const char *const W[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}; bool flip = millis() / 6000 % 2; char w[16], v[24], k[16], e[16];
   if (!m.ok) { if (m.asked) rows(cfg.wxAirport[0] ? cfg.wxAirport : "NO WX", "NO REPORT", cfg.wxAirport[0] ? "CHECK THE CODE" : "NEAR YOU"); else rows("AIRPORT", "GETTING THE", "WEATHER"); return; }
   if (cfg.pilot) {   // word-wrapped onto the five small rows, over two turns if it's a long one
@@ -95,7 +101,8 @@ static void fillPage(int kind) {
 static void showPage(int kind) {
   fillPage(kind);
   static char typeUp[6] = ""; bool typeNew = kind == TRACK && strcmp(typeUp, trk.f.type);   // its type just became known, so the right plane can fly in
-  if (!pageUp || pageKind != kind || typeNew) { PwFlight f; memset(&f, 0, sizeof f); bool plane = kind == TRIP && cfg.tripTo[0]; if (kind == TRACK) { xSemaphoreTake(lock, portMAX_DELAY); f = trk.f; xSemaphoreGive(lock); strlcpy(typeUp, f.type, sizeof typeUp); plane = cfg.trackFlight[0] && f.type[0]; } else if (plane) { char ic[5] = "ACA"; pw_airline(cfg.tripFlight, ic); snprintf(f.callsign, sizeof f.callsign, "%s1", ic); strlcpy(f.type, cfg.tripType, sizeof f.type); f.heading = 200; } pw_page(rowPtr, plane ? &f : nullptr); pageUp = true; pageKind = kind; }
+  static bool eggUp = false; bool egg = kind == AIRPORT && eggOn();
+  if (!pageUp || pageKind != kind || typeNew || egg != eggUp) { PwFlight f; memset(&f, 0, sizeof f); bool plane = kind == TRIP && cfg.tripTo[0]; eggUp = egg; if (egg) { strcpy(f.callsign, "VDA1"); strcpy(f.type, "A124"); strcpy(f.reg, "RA-82078"); f.heading = 250; plane = true; } else if (kind == TRACK) { xSemaphoreTake(lock, portMAX_DELAY); f = trk.f; xSemaphoreGive(lock); strlcpy(typeUp, f.type, sizeof typeUp); plane = cfg.trackFlight[0] && f.type[0]; } else if (plane) { char ic[5] = "ACA"; pw_airline(cfg.tripFlight, ic); snprintf(f.callsign, sizeof f.callsign, "%s1", ic); strlcpy(f.type, cfg.tripType, sizeof f.type); f.heading = 200; } pw_page(rowPtr, plane ? &f : nullptr); pageUp = true; pageKind = kind; }
   else pw_page_rows(rowPtr);
   pw_rim(kind == AIRPORT ? airportRim() : 0);
 }
@@ -158,7 +165,7 @@ static char pinned[8] = ""; static uint32_t pinnedAt = 0;   // a plane picked fr
 static void tap(int x, int y) {
   if (mode == LISTVIEW) { int i = pw_list_hit(y); go(LIVE); if (i >= 0 && i < viewN) { strlcpy(pinned, view[i].hex, sizeof pinned); strlcpy(shown, view[i].hex, sizeof shown); strlcpy(wantRoute, view[i].hex, sizeof wantRoute); wantFetch = true; pinnedAt = millis(); PwFlight f = view[i].f; pw_show(&f); } return; }
   if (mode == LOGBOOK) { int h = pw_log_hit(x, y); if (h >= 10) sortBy(h - 10); else if (h < 4) { if (h != logTab || !logUp) openLog(h, -1); } else { int p = logPage + (h == 5 ? 1 : -1); if (p >= 0 && p < logPages) openLog(logTab, p); } modeSince = millis(); return; }
-  if (y < PW_SKY) pw_zoom(); else openList();
+  if (y < PW_SKY) pw_zoom(); else if (mode == AIRPORT && !eggOn() && (eggUntil = (millis() + 15000) | 1, eggOn())) pageUp = false; else { eggUntil = 0; openList(); }   // a second tap puts the weather back and opens the list
 }
 static void swipe(int dir) { int m = mode == LISTVIEW ? LIVE : mode; m = (m + dir + BOARDS) % BOARDS; if (m == TRACK && !cfg.trackFlight[0]) m += dir; go(m); }   // no flight to track, no board for it
 static void touchPoll() {
