@@ -1,6 +1,6 @@
 # Single source for aircraft shapes and airline paint. Writes pw_fleet.h and fleet.json.
 import json
-W,R,P,L,J,H,B='WING','REAR','PROP','LOWP','HIJET','HELI','WARBIRD'
+W,R,P,L,J,H,B='WING','REAR','PROP','LOWP','HIJET','HELI','WARBIRD';Z='BLIMP';F='FIGHTER'
 # code,name,len,span,width,height,engines,mount,ttail,winglet,decks(1 one,2 double,3 hump,4 light plane cabin),sweep,engine radius, group, usual operator
 S=[]
 def a(c,n,l,s,w,h,e=2,m=W,t=0,let=1,d=1,sw=.46,er=1.0,g='Airliners',op=None): S.append((c,n,l,s,w,h,e,m,t,let,d,sw,er,g,op))
@@ -22,7 +22,8 @@ a('A332','A330-200',58.8,60.3,5.6,5.6,sw=.56,er=1.6,g=g,op='CFC');a('A333','A330
 a('A343','A340-300',63.7,60.3,5.6,5.6,e=4,sw=.56,er=1.05,g=g,op='DLH');a('A346','A340-600',75.4,63.5,5.6,5.6,e=4,sw=.56,er=1.35,g=g,op='DLH')
 a('A359','A350-900',66.8,64.8,6,6.1,er=1.8,g=g,op='AFR',**wb);a('A35K','A350-1000',73.8,64.8,6,6.1,er=1.85,g=g,op='BAW',**wb)
 a('A388','A380-800',72.7,79.8,7.1,8.4,e=4,let=0,d=2,sw=.64,er=1.7,g=g,op='UAE')
-a('B742','747-200',70.6,59.6,6.5,7.1,e=4,let=0,d=3,sw=.7,er=1.4,g=g);a('B744','747-400',70.7,64.4,6.5,7.1,e=4,d=3,sw=.7,er=1.4,g=g,op='GTI');a('B748','747-8',76.3,68.4,6.5,7.1,e=4,let=0,d=3,sw=.7,er=1.5,g=g,op='DLH')
+a('B742','747-200',70.6,59.6,6.5,7.1,e=4,let=0,d=3,sw=.7,er=1.4,g=g);a('B74S','747SP',56.3,59.6,6.5,7.1,e=4,let=0,d=3,sw=.7,er=1.4,g=g);a('B74X','747SP TESTBED',56.3,59.6,6.5,7.1,e=4,let=2,d=3,sw=.7,er=1.4,g=g);a('B75X','757 TESTBED',47.3,38,3.8,4,let=2,er=1.25,g=g)
+a('B744','747-400',70.7,64.4,6.5,7.1,e=4,d=3,sw=.7,er=1.4,g=g,op='GTI');a('B748','747-8',76.3,68.4,6.5,7.1,e=4,let=0,d=3,sw=.7,er=1.5,g=g,op='DLH')
 a('MD11','MD-11',61.6,52,6,6,e=3,sw=.58,er=1.45,g=g,op='FDX')
 g='Regional'
 a('E170','E170',29.9,26,3,3.35,sw=.44,er=.85,g=g,op='RPA');a('E75S','E175',31.7,26,3,3.35,sw=.44,er=.85,g=g,op='JZA');a('E75L','E175',31.7,28.7,3,3.35,sw=.44,er=.85,g=g,op='JZA')
@@ -63,6 +64,8 @@ a('BLCF','DREAMLIFTER',71.7,64.4,8.4,9.6,e=4,sw=.7,er=1.4,g=g);a('A337','BELUGA 
 a('SGUP','SUPER GUPPY',43.8,47.6,7.6,7.6,e=4,m=L,let=0,sw=.05,er=.7,g=g);a('P3','P-3 ORION',35.6,30.4,3.5,3.5,e=4,m=L,let=0,sw=.05,er=.62,g=g)
 a('B17','B-17',22.7,31.6,2.3,2.6,e=4,m=L,let=0,sw=.05,er=.62,g=g);a('B29','B-29',30.2,43.1,2.9,2.9,e=4,m=L,let=0,sw=.05,er=.7,g=g);a('DC3','DC-3',19.7,29,2.5,2.5,m=L,let=0,sw=.1,er=.6,g=g)
 a('CL41','TUTOR',9.75,11.1,1.7,1.6,e=0,let=0,d=4,sw=.12,g=g);a('CL2T','CL-415',19.8,28.6,2.6,2.9,m=P,let=0,sw=.02,er=.6,g=g);a('CL2P','CL-215',19.8,28.6,2.6,2.9,m=P,let=0,sw=.02,er=.6,g=g)
+a('SHIP','AIRSHIP',75.1,22,19.5,17.4,e=0,m=Z,let=0,sw=0,g=g);a('U2','U-2',19.2,31.4,1.6,1.6,m=F,let=0,d=4,sw=.08,g=g);a('WB57','WB-57',21,37.3,2,2,e=4,m=F,let=0,d=4,sw=.05,g=g)
+a('F18S','SUPER HORNET',18.3,13.6,2.6,1.7,m=F,t=1,let=0,d=4,sw=.55,g=g);a('F18H','HORNET',17.1,12.3,2.4,1.6,m=F,t=1,let=0,d=4,sw=.55,g=g);a('F16','F-16',15,9.96,1.9,1.5,e=1,m=F,let=0,d=4,sw=.9,g=g);a('HAWK','HAWK',12.4,9.9,1.7,1.5,m=F,let=0,d=4,sw=.5,g=g);a('T38','T-38',14.1,7.7,1.5,1.3,m=F,let=0,d=4,sw=.6,g=g)
 a('LANC','LANCASTER',21.1,31.1,2.0,2.5,e=4,m=B,let=0,sw=.05,er=.62,g=g)
 # airline paint: icao,iata,board name,title on side,body,belly,belly line,tail1,tail2,tail3,pattern,wrap,engine,winglet,title colour,(cheat line)
 A=[]
