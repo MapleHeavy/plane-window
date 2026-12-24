@@ -50,12 +50,15 @@ static const Livery LV[]={
 {"UPS","5X","UPS","UPS",0xf6f7f8,0x9aa1a9,-.55f,0,0x432716,0xf0ab1c,0,BAND,2,0x9aa1a9,0x432716,0x432716,0xf0ab1c,0},
 {"CJT","W8","CARGOJET","^CARGOJET",0xf6f7f8,0xe2e4e6,-.6f,0,0x1c1d20,0xe0a020,0,SWEEP,2,0xf6f7f8,0x1c1d20,0x1c1d20,0,0},
 };
-enum{WING,REAR,PROP,WARBIRD,LOWP,HIJET,HELI,SLEIGH};
+enum{WING,REAR,PROP,WARBIRD,LOWP,HIJET,HELI,SLEIGH,BLIMP,FIGHTER};
 typedef struct{const char*code,*name;float len,span,w,h;uint8_t n,mount,ttail,let,decks;float sweep,er;}Shape;
 #include "pw_fleet.h"
 static const Shape SANTA={"SLEI","SLEIGH",12.8f,4,1.2f,2.3f,0,SLEIGH,0,0,1,0,0}; // only flies one night a year
 static int isanta(const char*type){return !strcmp(type,"SLEI");}
-static const Shape*shape(const PwFlight*f){if(isanta(f->type))return &SANTA;for(unsigned i=0;i<sizeof SH/sizeof*SH;i++)if(!strcmp(f->type,SH[i].code))return SH+i;
+static int among(const char*list,const char*x);
+static const Shape*shape(const PwFlight*f){if(isanta(f->type))return &SANTA;
+  const char*ty=among("C-FPAW C-GTFF",f->reg)?"B74X":among("N757HW",f->reg)?"B75X":f->type; // engine test planes carry a spare on the side
+  for(unsigned i=0;i<sizeof SH/sizeof*SH;i++)if(!strcmp(ty,SH[i].code))return SH+i;
   const char*t="B738";switch(f->cat[0]=='A'||f->cat[0]=='B'?f->cat[1]:0){case'1':t="C172";break;case'2':t="C56X";break;case'3':t="A320";break;case'4':t="B752";break;case'5':t="B772";break;case'7':t="B407";}
   for(unsigned i=0;i<sizeof SH/sizeof*SH;i++)if(!strcmp(t,SH[i].code))return SH+i;return SH;}
 // is x one of the words in a list like "N1A N2A"
@@ -95,7 +98,13 @@ static const struct{const char*reg;Livery l;}FAME[]={
 {"D-AING",{"","","LUFTHANSA 100","^LUFTHANSA",0x0c1c46,0x0c1c46,-2,0,0x0c1c46,0xf6f7f8,0x000000,RING,0,0x0c1c46,0x0c1c46,0xf6f7f8,0x000000,0}},
 {"VH-XZP VH-VXQ",{"","","RETRO ROO","QANTAS",0xf6f7f8,0xeef0f2,-0.05f,0,0xe0001b,0xf6f7f8,0x000000,SOLID,0,0xf6f7f8,0xf6f7f8,0x17181a,0xe0001b,0}},
 {"HL8041",{"","","BOUND FOR MORE","^KOREAN",0x14254f,0x14254f,-2,0,0x14254f,0x86bfe4,0x000000,RING,0,0x14254f,0x14254f,0xf6f7f8,0x000000,0}},
-{"VT-TNS",{"","","AIR INDIA 70S","AIR-INDIA",0xf6f7f8,0xeef0f2,-0.05f,0,0xc8202f,0xf6f7f8,0x000000,SOLID,0,0xf6f7f8,0xf6f7f8,0xc8202f,0xc8202f,0}}};
+{"VT-TNS",{"","","AIR INDIA 70S","AIR-INDIA",0xf6f7f8,0xeef0f2,-0.05f,0,0xc8202f,0xf6f7f8,0x000000,SOLID,0,0xf6f7f8,0xf6f7f8,0xc8202f,0xc8202f,0}},
+{"N1A N2A N3A",{"-","","GOODYEAR BLIMP","^GOODYEAR",0x15357a,0xc9ced3,-0.15f,0.12f,0x15357a,0xf7d117,0x000000,SOLID,0,0xc9ced3,0x15357a,0xf7d117,0xf7d117,0}},
+{"170000",{"-","","FAT ALBERT","MARINES",0xf6f7f8,0x12266b,-0.2f,0,0x12266b,0xf7c21a,0x000000,BAND,0,0x12266b,0xf6f7f8,0x12266b,0xf7c21a,0}},
+{"N76055 N794UA N14120 C-FITL C-GHLM HP-1823CMP",{"","","STAR ALLIANCE","^STAR ALLIANCE",0xf6f7f8,0xf6f7f8,-.3f,0,0x15171a,0xc9ced3,0,SOLID,0,0xf6f7f8,0xf6f7f8,0x15171a,0x15171a,0}},
+{"C-FPAW C-GTFF",{"","","PRATT WHITNEY","PRATT WHITNEY CANADA",0xf6f7f8,0xf6f7f8,-.55f,0,0xf6f7f8,0x1b4f9c,0,DISC,0,0xf6f7f8,0xf6f7f8,0x1b4f9c,0x4aa3df,5}},
+{"N757HW",{"","","HONEYWELL","^HONEYWELL",0xf6f7f8,0xf6f7f8,-.3f,0,0xf6f7f8,0xdc202e,0,BAND,0,0xf6f7f8,0xf6f7f8,0xdc202e,0xdc202e,0}},
+{"N175DZ N3758Y N3761R N3765 N705TW N717TW N722TW N844MH F-GZNE F-GZNN PH-BVD PH-BXO HL7733 HL7783",{"","","SKYTEAM","^SKYTEAM",0xc3c8cf,0xc3c8cf,-.3f,0,0x1b2a6b,0xc3c8cf,0,SOLID,0,0xc3c8cf,0xc3c8cf,0x1b2a6b,0,0}}};
 // Paint that goes with the kind of plane, whoever is flying it. rare: 2 famous, 1 worth a look
 static const struct{const char*types;uint8_t rare;Livery l;}KIND[]={
 {"BLCF",2,{"-","","DREAMLIFTER","DREAMLIFTER",0xf6f7f8,0x1d4ea0,-0.55f,0.2f,0x1d4ea0,0x4aa3e0,0x7fc4ee,SWEEP,2,0xf6f7f8,0x1d4ea0,0x1d4ea0,0x4aa3e0,0}},
@@ -105,19 +114,35 @@ static const struct{const char*types;uint8_t rare;Livery l;}KIND[]={
 {"CL2T CL2P",1,{"-","","WATER BOMBER","",0xf7c31a,0xd81e2c,-0.5f,0,0xf7c31a,0xd81e2c,0x000000,BAND,0,0xf7c31a,0xd81e2c,0x17181a,0x17181a,0}},
 {"B17",2,{"-","","FLYING FORT","",0x5a5d3c,0x8a8f94,-0.3f,0,0x5a5d3c,0x5a5d3c,0x000000,SOLID,0,0x5a5d3c,0x5a5d3c,0x000000,0x000000,0}},
 {"B29",2,{"-","","SUPERFORTRESS","",0xc9ced3,0xc9ced3,-2,0,0xc9ced3,0x17181a,0x000000,BAND,0,0xc9ced3,0xc9ced3,0x000000,0x000000,0}}};
+// Display teams. Fighters mostly fly with their trackers off, so these are a bonus when one does show up.
+static const Livery BLUES={"","","BLUE ANGELS","",0x12266b,0x12266b,-.3f,0,0x12266b,0xf7c21a,0x000000,BAND,0,0x12266b,0xf7c21a,0xf7c21a,0x000000,0};
+static const Livery TBIRDS={"","","THUNDERBIRDS","",0xf6f7f8,0xf6f7f8,-0.5f,0.1f,0xc8202f,0xf6f7f8,0x1d3f91,FLAG3,1,0xf6f7f8,0xc8202f,0x000000,0x1d3f91,0};
+static const Livery REDS={"","","RED ARROWS","",0xd0202e,0xd0202e,-.3f,0,0xd0202e,0xf6f7f8,0x1d3f91,BARS,0,0xd0202e,0xf6f7f8,0x000000,0xf6f7f8,0};
+static const Livery AIRSHIP={"-","","AIRSHIP","",0xf6f7f8,0xe3e6e9,-0.2f,0,0xf6f7f8,0x1d4f9c,0x000000,BAND,0,0xe3e6e9,0xf6f7f8,0x1d4f9c,0x000000,0};
+static int starts(const char*s,const char*p){return !strncmp(s,p,strlen(p));}
+static const Livery*team(const PwFlight*f){const char*t=f->type,*c=f->callsign;
+  if((!strcmp(t,"F18S")||!strcmp(t,"F18H"))&&(starts(c,"BLUE")||starts(c,"ANGEL")))return&BLUES;
+  if(!strcmp(t,"F16")&&starts(c,"TBIRD"))return&TBIRDS;
+  if(!strcmp(t,"HAWK")&&(starts(f->reg,"XX")||starts(c,"RED")))return&REDS; // the only Hawk T1s the RAF still flies
+  if(!strcmp(t,"SHIP"))return&AIRSHIP;return 0;}
 static const Livery NASA={"","","NASA","NASA",0xf6f7f8,0xe3e6e9,-0.55f,0,0xf6f7f8,0x0b3d91,0x000000,BAND,0,0xf6f7f8,0xf6f7f8,0x0b3d91,0x0b3d91,0};
 static const Livery PRIV={"","","PRIVATE","",0xf5f4ef,0x4d5661,-.52f,.12f,0xf5f4ef,0x8c2f39,0x4d5661,BARS,0,0xf5f4ef,0x4d5661,0,0x8c2f39,0};
 static const Livery NICK={"","","SANTA CLAUS","",0xb3202a,0xb3202a,-2,0,0xb3202a,0xffffff,0,SOLID,0,0xb3202a,0xb3202a,0,0,0};
-static int isnasa(const PwFlight*f){return (!strncmp(f->callsign,"NASA",4)&&f->callsign[4]>='0'&&f->callsign[4]<='9')||among("N577NA N426NA N926NA N927NA N928NA",f->reg);}
+static int isnasa(const PwFlight*f){return (!strncmp(f->callsign,"NASA",4)&&f->callsign[4]>='0'&&f->callsign[4]<='9')||among("N577NA N426NA N926NA N927NA N928NA N806NA N809NA N817NA",f->reg);}
 static Livery gen; static char gname[15];
 static Livery prv;
+// oneworld planes keep their airline's paint and swap the name on the side
+static int oneworld(const char*reg){return among("N486AS N487AS N491AS N791AN N796AN N837NN N838NN N919NN G-YMMR G-EUYP G-EUYR G-EUYS OH-LWB JA732J VH-EBL A7-ALZ A7-ANE A7-BAF A7-BAG CN-RGB",reg);}
+static Livery owl;
 static const Livery*livery(const PwFlight*f){const char*cs=f->callsign,*reg=f->reg;if(isanta(f->type))return &NICK;
   for(unsigned i=0;i<sizeof FAME/sizeof*FAME;i++)if(among(FAME[i].reg,reg))return&FAME[i].l;
   for(unsigned i=0;i<sizeof KIND/sizeof*KIND;i++)if(among(KIND[i].types,f->type))return&KIND[i].l;
   if(isnasa(f))return&NASA;
+  {const Livery*t=team(f);if(t)return t;}
   if((!strncmp(reg,"C-GYN",5)&&!strcmp(f->type,"A139"))||(!strncmp(reg,"C-GRX",5)&&!strcmp(f->type,"PC12")))cs="ORN1"; // Ontario air ambulance
   int al=1;for(int i=0;i<3;i++)if(cs[i]<'A'||cs[i]>'Z')al=0;
-  if(al&&cs[3]>='0'&&cs[3]<='9'){for(unsigned i=0;i<sizeof LV/sizeof*LV;i++)if(!strncmp(cs,LV[i].icao,3))return LV+i;for(unsigned i=0;i<sizeof LV2/sizeof*LV2;i++)if(!strncmp(cs,LV2[i].icao,3))return LV2+i;}
+  if(al&&cs[3]>='0'&&cs[3]<='9'){const Livery*a=0;for(unsigned i=0;i<sizeof LV/sizeof*LV&&!a;i++)if(!strncmp(cs,LV[i].icao,3))a=LV+i;for(unsigned i=0;i<sizeof LV2/sizeof*LV2&&!a;i++)if(!strncmp(cs,LV2[i].icao,3))a=LV2+i;
+    if(a&&oneworld(reg)){owl=*a;owl.title="^ONEWORLD";return&owl;}if(a)return a;}
   uint32_t h=7;for(const char*p=reg[0]?reg:cs;*p;p++)h=h*31+(uint8_t)*p;
   if(!al||cs[3]<'0'||cs[3]>'9'){static const uint32_t K[]={0x8c2f39,0x1f4e8c,0x17735b,0x23303f,0xc2701e,0x5a3d86};prv=PRIV;h^=h>>9;prv.t2=prv.cheat=K[h%6];prv.t3=prv.belly=mixc(K[(h/6)%6],0x3a424c,.45f);return &prv;}
   static const uint32_t C[]={0x1f4e8c,0xb3262e,0x17735b,0x6a3d86,0xd0701e,0x23303f}; // unknown airline: stable colour from its code
@@ -130,6 +155,8 @@ int pw_rarity(const PwFlight*f){ // 3 Nomadic (or Santa), 2 famous, 1 rare visit
   for(unsigned i=0;i<sizeof FAME/sizeof*FAME;i++)if(among(FAME[i].reg,f->reg))return 2;
   for(unsigned i=0;i<sizeof KIND/sizeof*KIND;i++)if(among(KIND[i].types,f->type))return KIND[i].rare;
   if(isnasa(f))return 2;
+  if(oneworld(f->reg))return 1;
+  if(team(f))return team(f)==&AIRSHIP?1:2;
   static const char*T[]={"A388","B748","B744","B742","A124","A343","A346","MD11","C17","C130","C30J","C295","K35R","LANC","H47","DHC2","DC3","P3","C5M","B52","E3TF","E6","U2","WB57","CONI","CAT","A400"};
   for(unsigned i=0;i<sizeof T/sizeof*T;i++)if(!strcmp(f->type,T[i]))return 1;
   return !strncmp(f->callsign,"CFC",3)||!strncmp(f->callsign,"RCH",3);}
@@ -140,7 +167,7 @@ int pw_rarity(const PwFlight*f){ // 3 Nomadic (or Santa), 2 famous, 1 rare visit
 enum{FUS,FIN,WNG,ENG,DARK,PRP,LIP,FUSB,RED,DEER,SNOW,GOLD,HORN,FACE,SACK,PINE};
 typedef struct{float x,y,z,nx,ny,nz,u,v;}Vtx;
 #define MV 1120
-#define MT 1700
+#define MT 1720
 static Vtx*V;static uint16_t TR[MT][3];static uint8_t TP[MT];static int nv,nt,fusV;
 static const Shape*S;static const Livery*L;static float tipx,tipy,tipz,topy,PX[2],PY[2],PZ[2],propr,rotr,rotx,roty;static int np;
 static int vt(float x,float y,float z,float nx,float ny,float nz,float u,float v){if(nv>=MV)return 0;float l=sqrtf(nx*nx+ny*ny+nz*nz);if(l<1e-6f)l=1;V[nv]=(Vtx){x,y,z,nx/l,ny/l,nz/l,u,v};return nv++;}
@@ -161,6 +188,10 @@ static void prof(float t,float*top,float*bot,float*wid){ // fuselage outline at 
   if(t<nl){float k=1-t/nl;r=powf(1-powf(k,2.1f),.62f);yc=-.30f*H*(1-r);}
   float ts=.66f;if(t>ts){float k=(t-ts)/(1-ts);r=1-.93f*powf(k,1.55f);yc=.72f*H*(1-r);}
   if(S->mount==HELI){float k=smooth(.40f,.60f,t);if(t>nl){r=mixf(1,.17f,k)*(1-.35f*smooth(.6f,1,t));yc=H*.45f*k;}}
+  if(S->mount==FIGHTER){r=1;yc=0; // needle nose, blunt tailpipe, bubble canopy
+    if(t<.30f){float k=1-t/.30f;r=.05f+.95f*(1-powf(k,1.5f));yc=-.25f*H*(1-r);}else if(t>.78f)r=1-.32f*(t-.78f)/.22f;
+    *top=yc+H*r+H*.60f*smooth(.19f,.29f,t)*(1-smooth(.36f,.54f,t));*bot=yc-H*r;*wid=W*r;return;}
+  if(S->mount==BLIMP){r=sqrtf(clampf(4*t*(1-t),0,1));yc=0;} // a blimp is just a long egg
   *top=yc+H*r;*bot=yc-H*r;*wid=W*r;
   if(S->decks==4)*top+=H*(S->mount==HELI?.26f*smooth(.20f,.34f,t)*(1-smooth(.46f,.58f,t)):.31f*smooth(.17f,.29f,t)*(1-smooth(.44f,.66f,t)));
   if(S->decks==3)*top+=H*.30f*smooth(.02f,.09f,t)*(1-smooth(.36f,.50f,t)); }
@@ -212,6 +243,23 @@ static void build(void){if(S->mount==SLEIGH){sleigh();return;}
     for(int s=-1;s<=1;s+=2)panel(.80f*LN,H*.42f,0,.06f*LN,.81f*LN,H*.42f,s*.10f*LN,.05f*LN,.06f,0,WNG,4,5);
     panel(.34f*LN,H*1.1f,0,.05f*LN,.345f*LN,H*1.62f,0,.035f*LN,.5f,1,DARK,0,0);
     rotr=hs;rotx=.36f*LN;roty=H*1.62f;topy=H*1.4f;tipx=.83f*LN;tipy=H*.42f;tipz=.10f*LN;return;}
+  if(m==FIGHTER){int gl=S->span>S->len,big=S->n==4; // gl: long straight wings (U-2, WB-57)
+    float W=S->w/2,rc=(big?.27f:gl?.17f:.33f)*LN,wx=(gl?.43f:.40f)*LN,tc=(gl?.045f:.06f)*LN,tx=wx+hs*S->sweep,y=-H*.12f,fh=S->h*(gl?1.9f:1.35f),ts=gl?hs*.24f:hs*.58f;
+    for(int s=-1;s<=1;s+=2){
+      panel(wx,y,s*W*.5f,rc,tx,y,s*hs,tc,.035f,0,WNG,0,1);                                        // wing
+      if(!gl)panel(wx-.17f*LN,y,s*W*.45f,.19f*LN,wx,y,s*W*1.7f,.03f*LN,.03f,0,WNG,0,.2f);        // strake ahead of it
+      if(gl&&!big)tube(wx-.04f*LN,wx+.15f*LN,y,s*hs*.40f,H*.42f,ENG);                               // the ER-2's wing pods
+      if(big)tube(wx-.07f*LN,wx+.25f*LN,y,s*hs*.24f,H*.95f,ENG);                                    // the WB-57's engines sit in the wing
+      panel(.83f*LN,y,s*W*.5f,.14f*LN,.83f*LN+ts*.75f,y,s*ts,.05f*LN,.035f,0,WNG,4,5);            // tailplane
+      if(S->ttail)panel(.70f*LN,H*.7f,s*W*.6f,.16f*LN,.79f*LN,H*.7f+fh,s*(W*.6f+fh*.36f),.07f*LN,.05f,1,FIN,0,1); // twin canted fins
+      if(S->n==2)tube(.34f*LN,.50f*LN,-H*.30f,s*W*.98f,H*.42f,ENG);}                             // side intakes
+    if(!S->ttail)panel(.69f*LN,H*.8f,0,.18f*LN,.81f*LN,H*.8f+fh,0,.06f*LN,.05f,1,FIN,0,1);
+    if(S->n==1)tube(.27f*LN,.44f*LN,-H*1.0f,0,H*.40f,ENG);                                        // chin intake
+    topy=H*1.5f;tipx=tx+tc*.5f;tipy=y;return;}
+  if(m==BLIMP){float W=S->w/2; // four tail fins, a gondola and two little engines
+    for(int s=-1;s<=1;s+=2){panel(.78f*LN,s*H*.50f,0,.14f*LN,.90f*LN,s*H*1.12f,0,.07f*LN,.06f,1,FIN,0,1);panel(.78f*LN,0,s*W*.50f,.14f*LN,.90f*LN,0,s*W*1.12f,.07f*LN,.06f,0,WNG,4,5);
+      tube(.44f*LN,.49f*LN,-H*.55f,s*W*.86f,H*.07f,ENG);}
+    tube(.33f*LN,.45f*LN,-H*1.0f,0,H*.13f,DARK);topy=H;tipx=.5f*LN;tipy=0;tipz=W;return;}
   float rc=war?.225f*LN:one?S->span*.125f:lowp?S->span*.135f:m==PROP?(S->n==4?.16f:.115f)*LN:m==REAR?.20f*LN:.215f*LN;
   float wx=(war?.27f:m==PROP?.40f:lowp?.35f:m==REAR?.46f:.345f)*LN;if(one)wx=(m==PROP?.27f:.31f)*LN;
   float cab=S->decks==4&&m==PROP?H*1.26f:H*.92f,wy=war?-H*.25f:hi?cab:lowp?-H*.66f:-H*.55f,dih=war?.07f:m==HIJET?-.05f:hi?.03f:.10f;
@@ -222,7 +270,10 @@ static void build(void){if(S->mount==SLEIGH){sleigh();return;}
     float kx=wx+kz*S->sweep,ky=wy+kz*dih,tx=wx+hs*S->sweep;
     panel(wx,wy,0,rc,kx,ky,s*kz,kc,.055f,0,WNG,0,.36f);panel(kx,ky,s*kz,kc,tx,tipy,s*hs,tc,.05f,0,WNG,.36f,1);
     if(one&&m==PROP)panel(wx+rc*.25f,-H*.7f,s*S->w*.45f,rc*.10f,wx+rc*.3f,wy+hs*.5f*dih,s*hs*.5f,rc*.10f,.4f,0,WNG,.5f,.6f); // strut
-    if(S->let){float lh=S->span*.055f;panel(tx,tipy,s*hs,tc,tx+lh*.9f,tipy+lh,s*(hs+lh*.25f),tc*.45f,.05f,1,WNG,2,3);}
+    if(S->let==2&&s>0){float er=S->er*.78f,ex=(S->decks==3?.21f:.19f)*LN,ez=S->decks==3?S->w*.30f+er*1.05f:S->w/2+er*2.3f,ey=S->decks==3?H*1.02f:H*.30f; // the engine being tested, on a stub by the front door
+      if(S->n<4)panel(ex,ey,S->w*.40f,er*3.2f,ex+er*.3f,ey,ez,er*2.4f,.06f,0,WNG,0,.2f); // a four-engine plane has no points to spare for the stub
+      tube(ex-er*1.2f,ex+er*2.2f,ey,ez,er,ENG);}
+    if(S->let==1){float lh=S->span*.055f;panel(tx,tipy,s*hs,tc,tx+lh*.9f,tipy+lh,s*(hs+lh*.25f),tc*.45f,.05f,1,WNG,2,3);}
     float ts=S->span*(S->ttail?.15f:.165f),fh=S->ttail?S->h*1.35f:S->h*1.45f,ry=S->ttail?H+fh*.96f:H*.42f,rx=S->ttail?.915f*LN:.865f*LN;
     if(str)ts*=1.1f;
     panel(rx,ry,0,.085f*LN,rx+ts*(str?.15f:.6f),ry+ts*(S->ttail?0:.1f),s*ts,.04f*LN,.05f,0,WNG,4,5);
@@ -247,7 +298,7 @@ static float DIRN=1;static char REG[10];
 static const char*TTL;static int TN,TSP;static float TV0,TV1,TA0,TAD,THC;
 static void titled(void){const char*t=L->title;float k=1;if(*t=='^'){t++;k=1.5f;}TTL=t;TN=(int)strlen(t);const char*b=strchr(t,'|');TSP=b?(int)(b-t):99;if(b)TN--;if(TN>9||S->decks>1)k=1; // two decks of windows leave no room for a big one
   TV0=.52f-.28f*k;TV1=.52f+.28f*k;TA0=asinf(TV0);TAD=asinf(TV1)-TA0;THC=.62f*k;}
-static int freight(void){static const Livery*was;static int yes;if(L!=was||L==&prv||L==&gen){was=L;yes=L->mask==3;static const char T[]="FDX UPS CJT MAL GTI PAC CKS CLX NCA GEC ABX ATN DHK DAE SOO ADB RCH";
+static int freight(void){static const Livery*was;static int yes;if(L!=was||L==&prv||L==&gen||L==&owl){was=L;yes=L->mask==3;static const char T[]="FDX UPS CJT MAL GTI PAC CKS CLX NCA GEC ABX ATN DHK DAE SOO ADB RCH";
   if(L->icao[0]=='-'||(L->icao[0]&&strstr(T,L->icao)))yes=1;}return yes;} // a - marks paint for a plane with no cabin windows
 static uint32_t special(uint32_t c,float x,float y){ // x,y in metres on the skin
   if(L->mask==2){float n=sinf(x*.55f+1.3f*sinf(y*.9f))+sinf(x*.31f-y*1.1f+2)+.55f*sinf(x*1.7f+y*1.9f);return n>1.05f?0xffffff:n>.75f?mixc(c,0xffffff,.55f):c;}
@@ -283,10 +334,12 @@ static uint32_t skin(int p,float u,float v,int*lit){
   switch(p){
   case FUS:case FUSB:{float len=S->len,nl=clampf(S->h*1.35f/len,.05f,.16f),k=u/nl;
     float ln=L->line+L->wave*(smooth(.55f,.95f,u)*1.6f-smooth(0,.22f,.22f-u)*.8f); // belly paint sweeps up toward the tail
-    uint32_t c=v<ln?L->belly:L->cheat&&v<ln+.09f?L->cheat:L->body;if(L->mask>1&&v>=ln)c=special(c,u*len,v*S->h/2);
+    uint32_t c=v<ln?L->belly:L->cheat&&v<ln+.09f?L->cheat:L->body;if(L->mask>1&&L->mask<5&&v>=ln)c=special(c,u*len,v*S->h/2);
+    if(L->mask==5&&v>-.30f&&v<.30f)c=v<-.23f||v>.23f?L->cheat:L->ink; // one fat stripe down the window line
     if(L->wrap){float e=u-(.845f-.085f*v-.055f*v*fabsf(v));if(e>0)c=L->t1;else if(L->wrap==2&&e>-.018f)c=L->t2;}
     if(L->mask==4&&v>-.9f){int k4=(int)(u*len/2.6f);if(k4&1)c=L->t2;}
     if(S->decks==4){int heli=S->mount==HELI; // big cabin glass instead of airliner windows
+      if(S->mount==FIGHTER){if(u>.205f&&u<.50f&&v>1.04f&&fabsf(u-.30f)>.006f)return 0x1d2b38;}else
       if(heli?u>.015f&&u<.30f&&v>-.18f+u*.9f&&v<.98f&&fabsf(u-.165f-(v-.4f)*.03f)>.009f:u>.180f&&u<.46f&&v>.46f+(u<.23f?(.23f-u)*4:0)&&v<1.19f&&fabsf(u-.265f)>.007f&&fabsf(u-.365f)>.007f)return 0x1d2b38;
       if(heli&&u>.325f&&u<.42f&&v>.02f&&v<.62f)return 0x1d2b38;}
     else{
