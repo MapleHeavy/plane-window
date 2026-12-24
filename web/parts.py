@@ -1,0 +1,46 @@
+# Shared pieces for the private page and the public site.
+CSS='''
+:root{color-scheme:light dark;--wall:light-dark(#d3d5d6,#23272e);--ink:light-dark(#1b1f25,#eceef0);--mute:light-dark(#454c55,#a9b0b9);--key:light-dark(#e8e9e9,#323841);--edge:light-dark(#b3b7ba,#454c57);--on:#f2c230}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:12px}
+body{margin:0;background:var(--wall);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+h1,h2,h3,button,.big{font-family:"Barlow Condensed",system-ui,sans-serif}h1{font-weight:600;font-size:clamp(38px,6vw,56px);line-height:1.02;margin:0 0 12px}h2{font-weight:600;font-size:20px;line-height:1.2;margin:22px 0 8px}h3{font-weight:600;font-size:18px;line-height:1.2;margin:16px 0 8px}
+p{margin:0 0 12px;max-width:62ch}.m{color:var(--mute);font-size:15px}b{font-weight:500}a{color:inherit;text-underline-offset:3px}
+main{overflow-x:clip;max-width:1040px;margin:auto;padding:0 16px 40px;display:grid;grid-template-columns:464px minmax(0,1fr);gap:0 48px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#win{position:relative;width:464px;height:676px;justify-self:center;margin:12px 0}
+@media(min-width:861px){#win{position:sticky;top:8px}}
+@media(max-width:500px){#win{left:50%;transform:translateX(-50%);justify-self:start;margin:-52px 0 12px}}
+#win svg{position:absolute;inset:0}#glass{position:absolute;left:81px;top:83px;width:302px;height:510px;background:#050607}
+#glass canvas{position:absolute;left:15px;top:15px;width:272px;height:480px;touch-action:pan-y;cursor:grab}
+#off{position:absolute;inset:0;background:#030303;border:0;padding:0;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .9s}#off.on{opacity:1;pointer-events:auto}
+.k{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.k button,.btn{min-height:44px;padding:0 14px;border:1px solid var(--edge);border-radius:6px;background:var(--key);color:var(--ink);font:500 18px "Barlow Condensed",sans-serif;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+.k button[aria-pressed=true],.btn.y{background:var(--on);border-color:var(--on);color:#1b1f25}
+input,select{height:44px;max-width:100%;font:500 18px "Barlow Condensed",sans-serif;padding:0 10px;border:1px solid var(--edge);border-radius:6px;background:var(--key);color:var(--ink)}#tcode,#tcity,#big,#line{text-transform:uppercase}
+:focus-visible{outline:3px solid var(--on);outline-offset:2px}.how{margin:0 0 12px;padding-left:1.1em}.how li{margin:4px 0}
+#phone{margin-top:24px;padding:2px 16px 18px;background:var(--key);border-radius:10px}#phone input,#phone select{background:var(--wall)}#phone .k+.k{margin-top:8px}#phone button{background:var(--ink);color:var(--wall);border-color:var(--ink)}
+.lb label{display:block!important}.lb .btn{min-width:0}#lb{max-width:460px}label{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+'''
+FONT='<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500&display=swap">'
+WIN='''<div id="win"><svg viewBox="0 0 464 676" aria-hidden="true"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#9fa4a8"/><stop offset=".5" stop-color="#d9dbdc"/><stop offset="1" stop-color="#fafafa"/></linearGradient></defs><path id="o" fill="#eceded"/><path id="n" fill="url(#a)"/></svg>
+<div id="glass"><canvas id="c" width="272" height="480" role="img" aria-label="A 3D plane flying above a split-flap board with its route and details"></canvas><button id="off" type="button" tabindex="-1" aria-label="Asleep. Tap to wake"></button></div></div>'''
+CTRL='''<p id="st" class="m" role="status"></p>
+<h2>On the screen</h2><ul class="how"><li><b>Swipe the board</b> to change modes.</li><li><b>Tap the board</b> for a plain list of what's up there.</li><li><b>In the logbook</b>, tap a tab to change sections, a heading to sort (again to flip it), and the left or right side to turn the page. The last tab is a map.</li><li><b>Tap the plane</b> for a close-up. Drag to spin it.</li><li><b>Pull the shade down</b> from the top to put it to sleep.</li><li><b>Tap anywhere</b> to wake it back up.</li></ul><div class="k" id="b"></div>
+<h2>Around Toronto</h2><div class="k" id="f"></div>
+<h2>Passing high overhead</h2><div class="k" id="fo"></div>
+<h2>Famous planes</h2><div class="k" id="fm"></div><p class="m" style="margin-top:6px">Blue rim is famous, red is rare, gold is one you've flown on. Santa only flies on Christmas Eve, but you can meet him early here. Nomadic, the ferry pilots, get the full rainbow.</p>
+<h2>When something's up</h2><div class="k" id="cx"></div><p class="m" style="margin-top:6px">Emergencies jump the queue and turn the rim red. A type you've never seen goes green and gets a number on your life list.</p>
+<h2>How it talks</h2><div class="k" id="pl"></div><p class="m" style="margin-top:6px">Pilot mode has flight levels, Mach numbers and what controllers really call each airline. Try it on the British A350.</p>
+<h2>Every model</h2><div class="k"><select id="any" aria-label="Pick any aircraft type"></select></div>
+<h2>Planes you've been on</h2><div class="k"><select id="m" aria-label="Pick a plane you've flown on"></select></div><p class="m" style="margin-top:6px">@@MINENOTE@@</p>
+<h2>Weather and time</h2><div class="k" id="h"></div><div class="k" id="wx" style="margin-top:8px"></div><div class="k" id="mo" style="margin-top:8px"></div><p class="m" style="margin-top:6px">Tonight's moon is the real one: today's phase, about where it is over Toronto. If it hasn't come up at the time you picked, it isn't there. Storms have lightning.</p>
+<section id="phone"><h2>Settings, on your phone</h2><p class="m">On the real one you open planewindow.local on the same Wi-Fi. These work here too.</p>
+<form id="t"><h3>Next flight</h3><div class="k"><input id="tflight" maxlength="8" aria-label="Flight number" placeholder="AC856" style="width:6em"><input id="tdate" type="date" aria-label="Date"><input id="ttime" type="time" aria-label="Time, optional"></div><p class="m" style="margin:6px 0 8px">Type a flight number and date. The time is optional: without it, it counts days. The airport and city fill themselves in.</p><div class="k"><input id="tcode" maxlength="3" aria-label="Airport code" style="width:4.5em"><input id="tcity" maxlength="14" aria-label="City" style="width:9.5em"></div><div class="k"><button>Save and count down</button><button type="button" id="tland">Pretend it landed</button></div></form><form id="k"><h3>Track a flight</h3><div class="k"><input id="kwho" maxlength="14" aria-label="Who is on it" style="width:9.5em"><input id="kflight" maxlength="9" aria-label="Flight number" style="width:6em"></div><p class="m" style="margin:6px 0 8px">See how far someone has left and about when they land.</p><div class="k"><button>Track it</button></div></form>
+<form id="s"><h3>Your sign</h3><div class="k"><input id="big" maxlength="7" aria-label="Big line, 7 letters" style="width:7em"><input id="line" maxlength="14" aria-label="Small line, 14 letters" style="width:10em"></div><div class="k"><button>Save and show</button></div></form>
+<form id="z"><h3>Sleep hours</h3><div class="k"><label>Off at <input id="zfrom" type="time"></label><label>On at <input id="zto" type="time"></label><label>A tap wakes it for <select id="zwake"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="15">15 minutes</option></select></label></div><div class="k"><button>Try sleep now</button></div></form></section>
+<h2>Your logbook</h2><p class="m">On the real one this is on the same settings page. @@LOGNOTE@@</p><div id="lb"></div>
+<h2>Speed</h2><div class="k" id="sp"></div><p class="m" style="margin-top:6px" id="spn"></p>
+<p class="m">Planes here are samples, not live, with made-up tail numbers, ages and counts apart from the famous ones. The picture is drawn by the same code the screen runs, at its real 272 x 480 pixels. Airline paint is our own take, with no logos.</p>'''
+FPS=[19,14]
