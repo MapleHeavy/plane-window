@@ -82,6 +82,8 @@ Found a bug, or painted an airline we missed? Open an issue or send a pull reque
 
 ## Thanks
 
+Made by [Railcar5079](https://github.com/Railcar5079) and [Claude](https://claude.com).
+
 Inspired by [PlaneRadar](https://github.com/brokosz/PlaneRadar), which runs on the same screen, and by [Halo F1](https://halof1.com). None of their code is used here. The screen and touch drivers are Larry Bank's. The lettering is Barlow Condensed and Caveat.
 
 Airline names belong to the airlines, and nobody here is connected to them. The paint jobs are our own take, with no logos.
