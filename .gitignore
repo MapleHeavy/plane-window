@@ -1,0 +1,13 @@
+node_modules/
+.wrangler/
+.netlify/
+out/
+.DS_Store
+my-flights.csv
+web/pw_font_hi.h
+__pycache__/
+case/styles/
+case/*.stl
+case/*.step
+case/*.pdf
+case/*.png
