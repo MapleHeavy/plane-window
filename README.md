@@ -80,6 +80,8 @@ It's all open source under the [MIT licence](LICENSE). Use it, change it, print 
 
 Found a bug, or painted an airline we missed? Open an issue or send a pull request. If you get one of these running on a real screen, please post a photo.
 
+It's free. If you want to chip in, there's a [tip jar on Ko-fi](https://ko-fi.com/planewindow).
+
 ## Thanks
 
 Made by [Railcar5079](https://github.com/Railcar5079) and [Claude](https://claude.com).
