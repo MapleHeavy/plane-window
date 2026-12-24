@@ -1,0 +1,95 @@
+// Plane Window: sky + 3D plane + split-flap board for a 272x480 RGB565 screen.
+// Plain C, no OS or browser calls, so the ESP32-S3 and the web mockup share it.
+#pragma once
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+#ifndef PW_K
+#define PW_K 1                        // the phone app draws the same picture this many times finer
+#endif
+#ifndef PW_TALL
+#define PW_TALL 0                     // and with this many more rows of sky
+#endif
+#define PW_W (272*PW_K)
+#define PW_H ((480+PW_TALL)*PW_K)
+#define PW_SKY ((202+PW_TALL)*PW_K)   // rows of sky; the board is below
+#define PW_SSW (PW_W*2)
+#define PW_SSH (PW_SKY*2)
+#define PW_TEXK (PW_K>1?2:1)
+#define PW_TEX_BYTES (2*2*(2*1024*128*PW_TEXK*PW_TEXK+4*64*64*PW_TEXK*PW_TEXK+64*PW_TEXK)) // two sets of baked paint
+#define PW_STRIP 8
+#define PW_STRIP_BYTES (PW_SSW*PW_STRIP*4)      // two of these; fast memory if there is room
+#define PW_MAXRIM (8400*PW_K*PW_K*(480+PW_TALL)/480)
+#define PW_MISC_BYTES (68800+PW_MAXRIM*8)                  // vertices, rim and clouds
+#define PW_WORK_BYTES (PW_TEX_BYTES+2*PW_STRIP_BYTES+PW_MISC_BYTES) // PSRAM on the board
+typedef struct {
+  char callsign[10];                  // "ACA123"
+  char type[6];                       // ICAO type, "B789"
+  char from[4], to[4];                // IATA, empty if unknown
+  char from_city[16], to_city[16];
+  int  alt_ft, kts, heading;
+  float dist_km; int bearing;         // where to look, from you
+  char reg[10];                       // tail number, "C-FABC", empty if unknown
+  int  built, age;                    // year and age, 0 if unknown
+  int  seen;                          // sightings counted on this device
+  char flew[12], flew_on[14];         // your own log: "18 AUG 26", "ZRH>YYZ"; empty if never flown
+  int  times, rare;                   // times you flew it; 1 = rare visitor, 2 = famous, 3 = Nomadic
+  char cat[4];                        // ADS-B category, "A3"; picks a shape when the type is unknown
+  int  emerg;                         // 7700 emergency, 7600 lost radio, 7500 hijack, otherwise 0
+  int  lifer;                         // first time you've seen this type: its number on your life list, otherwise 0
+  int  mach, vs;                      // Mach x 100 and feet a minute, 0 if unknown
+  char squawk[5];                     // the four digits the plane is sending
+} PwFlight;
+void pw_init(uint16_t *fb, uint16_t *sky, void *work, void *strip0, void *strip1); // fb = PW_W*PW_H pixels; sky = PW_W*PW_SKY; sky and strips in fast memory, or NULL
+void pw_show(const PwFlight *f);            // new plane: flaps flip, plane swaps
+int  pw_rarity(const PwFlight *f);            // works out the rare field: 0 to 3. Type SLEI is Santa
+void pw_update(const PwFlight *f);          // same plane, fresh numbers
+// A full board of your own: clock, recap, trip countdown, empty-sky sign.
+// rows = 6 lines of 7, 14, 14, 14, 13 and 12 letters. plane may be NULL for just sky.
+void pw_page(const char *const *rows, const PwFlight *plane);
+void pw_page_rows(const char *const *rows);  // refresh the text only
+enum{PW_CLEAR,PW_CLOUD,PW_RAIN,PW_SNOW,PW_FOG,PW_STORM};
+void pw_rim(uint32_t colour);                 // steady rim glow on your own boards, 0 for none. Call it after pw_page
+void pw_pilot(int on);                      // flight levels, Mach, radio names and nautical miles
+void pw_weather(int kind);
+void pw_hour(float h);                      // local time, 0 to 24
+void pw_moon(uint32_t utc, float lat, float lon); // the real moon: call it about once a minute. Never called, no moon
+void pw_moon_at(float phase, float alt, float az, float bx, float by, float tilt, int south); // or one of your own: phase 0 new to 180 full, bx and by point at the sun
+float pw_moon_now(float *alt);              // how much of it is lit, 0 to 1, and how high it is
+void pw_calm(int on);                       // no flicker when lightning strikes
+void pw_zoom(void);                         // tap: close-up, tap again to go back
+void pw_drag(float dx);                     // finger drag spins the plane
+void pw_cores(void (*run)(void (*fn)(int))); // optional: runs fn(0) and fn(1) at the same time on two cores
+void pw_tick(uint32_t ms);                  // draw one frame
+#define PW_LIST_TOP (56*PW_K)
+#define PW_LIST_H (42*PW_K)
+#define PW_LIST_ROWS (9+PW_TALL/42)
+void pw_list(const PwFlight *l, int n);     // the plain list page; pw_tick pauses while it is up
+int  pw_list_hit(int y);                    // which row was tapped, or -1
+void pw_list_close(void);
+// The window shade. Set how far down it is (0 to 1), then pass each outgoing pixel through pw_shade_over.
+void pw_shade(float pos, const char *text);
+uint16_t pw_shade_over(uint16_t v, int x, int y);
+float pw_shade_move(int closing, float from, uint32_t ms); // where it is, ms after it starts moving
+// The logbook. tab 0: your flights (date, type, ident, from, to, hours). tab 1: planes seen (first, type, ident, times, last). tab 2: your life list of types (no, first, type, name, planes).
+#define PW_LOG_ROWS (11+PW_TALL/24)
+typedef struct { int tab, page, pages, rows; const char *cell[PW_LOG_ROWS][6]; const char *foot[3][2]; const char *year, *note[2]; uint8_t red[PW_LOG_ROWS]; int sort, down; } PwLog; // sorted by column number sort, down = 1 for Z to A or biggest first
+void pw_log(const PwLog *L);                // like pw_list: stays up until pw_list_close
+// Tab 3: where you've been. Page 0 is the map and the totals, page 1 the airports and airlines.
+typedef struct { char from[4], to[4], flight[8]; uint16_t min; } PwHop;
+void pw_map(const PwHop *h, int n, int page);
+int  pw_log_hit(int x, int y);              // 0 to 3 for a tab, 4 page back, 5 page on, 10 and up for a column heading
+int  pw_log_row(int y);                     // which line of the page that is, or -1
+int  pw_airport(const char *iata, float *lat, float *lon); // 0 if it isn't one we know
+float pw_airport_km(const char *from, const char *to);     // 0 if either one isn't known
+uint32_t pw_airport_utc(const char *iata, uint32_t local); // the clock on the wall there to real time; 0 if it isn't one we know
+const char *pw_airline_name(const char *flight);           // "AC615" or "ACA615" to "AIR CANADA", empty if unknown
+void pw_flat(int on);                       // no window shape: the phone turned sideways rounds the corners itself
+int  pw_dirty(void);                        // since last call: 0 only the sky moved, 1 rim glow, 2 flaps
+int  pw_airline(const char *iata, char *icao4); // "AC" to "ACA"
+int  pw_size(const char *type);             // length times span, to rank the biggest plane
+const char *pw_type_name(const char *type);
+#ifdef __cplusplus
+}
+#endif
