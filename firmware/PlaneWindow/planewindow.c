@@ -450,7 +450,7 @@ static void shout(uint32_t now){char b[40];if(F.emerg)snprintf(b,40," %d",F.emer
 static void who(uint32_t now){char b[48];const char*num=F.callsign;while(*num>='A'&&*num<='Z')num++; // "SPEEDBIRD 99 HEAVY", over two turns if it doesn't fit
   if(!PILOT||num-F.callsign!=3||!*num){setrow(1,nL->name,now);return;}const char*nm=nL->name;for(unsigned i=0;i<sizeof RADIO/sizeof*RADIO;i++)if(!strncmp(F.callsign,RADIO[i].icao,3))nm=RADIO[i].say;
   int w=wide(),odd=phase&1;const char*hv=w==2?" SUPER":w?" HEAVY":"";int a=(int)strlen(nm),n=(int)strlen(num),h=(int)strlen(hv);
-  if(a+1+n+h<=14)snprintf(b,48,"%s %s%s",nm,num,hv);else if(odd)snprintf(b,48,"%s%s",num,hv);else if(a+1+n<=14)snprintf(b,48,"%s %s",nm,num);else snprintf(b,48,"%s",nm);setrow(1,b,now);}
+  if(a+1+n+h<=14)snprintf(b,48,"%s %s%s",nm,num,hv);else if(odd&&h)snprintf(b,48,"%s%s",num,hv);else if(a+1+n<=14)snprintf(b,48,"%s %s",nm,num);else snprintf(b,48,"%s",nm);setrow(1,b,now);}
 static void text(uint32_t now,int all){char b[40];
   if(all){phase=0;tshow=now;hold=F.emerg||F.flew[0]||F.rare||F.lifer;if(hold)shout(now);else route(now);tcity=now;}
   int ks[8],kn=kinds(ks);cityside=ks[phase%kn];who(now);
