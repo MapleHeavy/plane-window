@@ -3,7 +3,7 @@ import json,os
 os.chdir(os.path.dirname(os.path.abspath(__file__)));from parts import *
 JS=open('book.js').read()+open('logedit.js').read()+open('demo.js').read();fl=json.load(open('fleet.json'))
 FL=[[s[0],s[1],s[2],s[3] or '',s[4]] for s in fl['shapes']]
-GITHUB='https://github.com/Railcar5079/plane-window'
+GITHUB='https://github.com/MapleHeavy/plane-window'
 DONATE='https://ko-fi.com/planewindow'   # paste a donation page's address here and the buttons show up
 # made-up flights for the demo
 pub=[['DLH961','B748','MIA','FRA','D-SAMP','',1,'IN SUMMER'],['VIR951','A333','LHR','LAS','G-SAMP','',1,'IN AUTUMN'],['POE2951','DH8D','YTZ','YUL','C-SAMQ','',2,'IN SPRING'],['GSAM','C172','YTZ','YTZ','C-GSAM','',1,'ONE TIME']]
