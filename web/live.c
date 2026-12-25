@@ -17,6 +17,7 @@ X("hour")void hour(float h){pw_hour(h);}
 X("drag")void drag(float d){pw_drag(d);}
 X("zoom")void zoom(void){pw_zoom();}
 X("pilot")void pilot(int on){pw_pilot(on);}
+X("shadecolour")void shadecolour(int c){pw_shade_colour(c);}
 X("flat")void flat_(int on){flat=on;pw_flat(on);}
 X("smove")float smove(int c,float from,uint32_t ms){return pw_shade_move(c,from,ms);}
 // Sideways, the sky and the board sit next to each other, so each gets its own shade.
