@@ -70,6 +70,7 @@ int  pw_list_hit(int y);                    // which row was tapped, or -1
 void pw_list_close(void);
 // The window shade. Set how far down it is (0 to 1), then pass each outgoing pixel through pw_shade_over.
 void pw_shade(float pos, const char *text);
+void pw_shade_colour(int which);           // 0 light grey, 1 ivory, 2 ash grey, 3 charcoal: to match the plastic the case was printed in
 uint16_t pw_shade_over(uint16_t v, int x, int y);
 float pw_shade_move(int closing, float from, uint32_t ms); // where it is, ms after it starts moving
 // The logbook. tab 0: your flights (date, type, ident, from, to, hours). tab 1: planes seen (first, type, ident, times, last). tab 2: your life list of types (no, first, type, name, planes).

@@ -690,6 +690,8 @@ void pw_tick(uint32_t now){T0=now;if(listed)return;if(skyH!=HOUR)mksky();
 static uint8_t SHL[PW_H];static int SHE;
 static inline uint16_t shgrey(int g){int a=g>>3;return (uint16_t)(a<<11|((a<<1|a>>4)-(g>150))<<5|(g>150&&a?a-1:a));} // same step on all three colours, so it doesn't go green or purple at night
 static char SHT[16];
+static uint8_t SHC[3]={255,255,255};   // the shade's plastic: light grey unless told otherwise
+void pw_shade_colour(int c){static const uint8_t T[4][3]={{255,255,255},{255,252,240},{186,190,197},{92,95,101}};memcpy(SHC,T[c<0||c>3?0:c],3);}
 void pw_shade(float pos,const char*text){SHE=(int)(clampf(pos,0,1)*PW_H+.5f);snprintf(SHT,sizeof SHT,"%s",text?text:"");if(SHE<=0)return;
   static float was=-1;if(fabsf(was-NIGHT)<.02f)return;was=NIGHT;float k=mixf(1,.40f,NIGHT);
   for(int q=0;q<PW_H;q++){int d=q/PW_K,g=d<2?120:d<4?170:d<24?236-(d>20?(d-20)*4:0):d<26?160:d<28?232:218;   // lip, handle, groove, panel
@@ -699,7 +701,8 @@ uint16_t pw_shade_over(uint16_t v,int x,int y){int d=SHE-1-y;
   int e=x<PW_W/2?x-inset[y]:PW_W-1-x-inset[y];if(e<0)return v;int c=SHL[d];int k=e<U(12)?150+e*9/PW_K:256;
   if(d>=U(8)&&d<U(17)&&x>PW_W/2-U(38)&&x<PW_W/2+U(38)){k=k*(d>=U(15)?170:d<U(10)?250:205)>>8;}                                                              // finger grip
   if(d>=U(34)&&d<U(34)+PW_TNY_H){int n=(int)strlen(SHT),q=x-(PW_W-n*PW_TNY_W)/2;if(q>=0&&q<n*PW_TNY_W){int g=PW_TNY[chi(SHT[q/PW_TNY_W])*PW_TNY_W*PW_TNY_H+(U(34)-1+PW_TNY_H-d)*PW_TNY_W+q%PW_TNY_W];k=k*(256-(g*110>>8))>>8;}}
-  return shgrey(c*k>>8);}
+  int g=c*k>>8;if(SHC[0]==255&&SHC[2]==255)return shgrey(g);
+  return (uint16_t)((g*SHC[0]>>11)<<11|(g*SHC[1]>>10)<<5|(g*SHC[2]>>11));}
 // Where the shade is, ms after it starts moving. It sticks partway, like they all do. Gives exactly 1 or 0 once it's done.
 float pw_shade_move(int closing,float from,uint32_t ms){float t=(float)ms,a;
   if(closing){if(from>.02f){a=clampf(t/380,0,1);return a>=1?1:fminf(from+(1-from)*a*a,.998f);}

@@ -114,7 +114,7 @@ enum { SH_UP, SH_FALLING, SH_SHUT, SH_RISING, SH_HELD }; static int shade = SH_U
 static void shadeGo(int s) { shade = s; shadeAt = millis(); shadeFrom = shadePos; }
 static void shadeStep(uint32_t now) {
   if (shade == SH_FALLING || shade == SH_RISING) { shadePos = pw_shade_move(shade == SH_FALLING, shadeFrom, now - shadeAt); if (shade == SH_FALLING && shadePos >= 1) shadeGo(SH_SHUT); else if (shade == SH_RISING && shadePos <= 0) shade = SH_UP; }
-  int h = localMin() / 60; pw_shade(shadePos, shade != SH_RISING || shadeFrom < .98f ? "GOOD NIGHT" : h >= 4 && h < 12 ? "GOOD MORNING" : "HELLO AGAIN");
+  int h = localMin() / 60; pw_shade_colour(cfg.shade); pw_shade(shadePos, shade != SH_RISING || shadeFrom < .98f ? "GOOD NIGHT" : h >= 4 && h < 12 ? "GOOD MORNING" : "HELLO AGAIN");
 }
 
 // ---- touch ---------------------------------------------------------------------------------------

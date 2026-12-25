@@ -26,6 +26,7 @@ struct Settings {
   char  wxAirport[5] = "";       // airport for the weather board, empty for the closest
   char  trackWho[15] = "", trackFlight[10] = "", trackWhen[20] = "";   // someone else's flight: name, flight or tail number, and when it leaves (optional)
   int   nudge = 0;               // slides the picture sideways a few pixels, for panels that sit off centre. New settings go below this line, never above
+  int   shade = 0;               // the shade's colour: 0 light grey, 1 ivory, 2 ash grey, 3 charcoal
 };
 extern Settings cfg;
 
@@ -59,7 +60,7 @@ inline void saveSettings() { Preferences p; p.begin("pw", false); p.putBytes("cf
 // Settings saved by older firmware are shorter. They still load, and whatever is new keeps its default.
 #define PW_CFG_FIRST (offsetof(Settings, nudge))   // the size before any settings were added at the end
 inline void loadSettings() { Preferences p; p.begin("pw", true); size_t n = p.getBytesLength("cfg3"); if (n >= PW_CFG_FIRST && n <= sizeof cfg) { p.getBytes("cfg3", &cfg, n); if (n == PW_CFG_FIRST) cfg.touchFlip = !cfg.touchFlip; }   // touch used to be read the other way round
-  p.end(); cfg.nudge = constrain(cfg.nudge, -16, 16); }
+  p.end(); cfg.nudge = constrain(cfg.nudge, -16, 16); cfg.shade = constrain(cfg.shade, 0, 3); }
 
 // days since 1970 from a calendar date, and back
 inline long daysFrom(int y, int m, int d) { y -= m <= 2; long e = (y >= 0 ? y : y - 399) / 400; unsigned yo = (unsigned)(y - e * 400), dy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1, de = yo * 365 + yo / 4 - yo / 100 + dy; return e * 146097L + (long)de - 719468L; }
