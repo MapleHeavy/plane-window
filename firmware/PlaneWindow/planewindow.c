@@ -702,7 +702,7 @@ uint16_t pw_shade_over(uint16_t v,int x,int y){int d=SHE-1-y;
   if(d>=U(8)&&d<U(17)&&x>PW_W/2-U(38)&&x<PW_W/2+U(38)){k=k*(d>=U(15)?170:d<U(10)?250:205)>>8;}                                                              // finger grip
   if(d>=U(34)&&d<U(34)+PW_TNY_H){int n=(int)strlen(SHT),q=x-(PW_W-n*PW_TNY_W)/2;if(q>=0&&q<n*PW_TNY_W){int g=PW_TNY[chi(SHT[q/PW_TNY_W])*PW_TNY_W*PW_TNY_H+(U(34)-1+PW_TNY_H-d)*PW_TNY_W+q%PW_TNY_W];k=k*(256-(g*110>>8))>>8;}}
   int g=c*k>>8;if(SHC[0]==255&&SHC[2]==255)return shgrey(g);
-  return (uint16_t)((g*SHC[0]>>11)<<11|(g*SHC[1]>>10)<<5|(g*SHC[2]>>11));}
+  int r5=g*SHC[0]>>11,g5=g*SHC[1]>>11,b5=g*SHC[2]>>11;return (uint16_t)(r5<<11|(g5<<1|g5>>4)<<5|b5);}   // green stepped like the other two, so a dim shade doesn't turn green
 // Where the shade is, ms after it starts moving. It sticks partway, like they all do. Gives exactly 1 or 0 once it's done.
 float pw_shade_move(int closing,float from,uint32_t ms){float t=(float)ms,a;
   if(closing){if(from>.02f){a=clampf(t/380,0,1);return a>=1?1:fminf(from+(1-from)*a*a,.998f);}
