@@ -1,7 +1,10 @@
 CABIN WINDOW CASE for the Guition JC4827W543C 4.3" screen
 
+NOTHING ELSE TO BUY. The screen, these prints and a USB-C cable are the whole thing.
+
 PARTS (all print flat, no supports)
 1 body              face down on the bed         cream or off-white (matte ivory looks great)
+                    The four little pillars inside the opening are stilts that hold the screen down.
 2 window            flat side down               grey. Pick ONE of the five styles:
                                                  classic, slim, bolted, retro, exit_row
 3 back cover        flat side down               same as the body
@@ -16,9 +19,11 @@ It needs a bed at least 220 mm wide.
 SETTINGS
 PLA or PETG, 0.2 mm layers (0.12 for the window looks nicer), 3 walls, 15 to 20% infill.
 
-BEFORE YOU PRINT THE BODY
-Measure your screen's board. The pocket is 122 x 72 mm, made for a 120 x 70.2 mm board.
-This case has not been test-fitted yet, so print the window first if you just want to see the look.
+BEFORE YOU PRINT
+The body and back cover were redrawn on Dec 25 2026 from caliper measurements of a real JC4827W543C:
+ear holes 110.3 x 59.5 mm apart, glass 105.5 x 67.1 mm, 5.0 mm from the front of the glass to the back
+of the board, board 1.4 mm thick. The picture on this screen sits 1.85 mm off centre, so the pegs do too.
+They have not been printed and fitted yet. Print the window first if you just want to see the look.
 
 ALIGNMENT PINS (nothing to buy)
 The body and window have matching 2 mm holes. Cut 4 bits of leftover 1.75 mm filament, 4 to 5 mm long.
@@ -26,9 +31,13 @@ If the holes are tight, run a 2 mm drill bit through by hand.
 
 PUTTING IT TOGETHER
 - Push the pins into the front of the body, then press on the window. Add a dab of superglue if it's loose.
-- Drop the screen in from the back, face first, standing upright, with the USB-C port at the bottom.
-- Add a couple of small foam pads behind the board, then screw on the back cover with
-  4 M3 self-tapping screws, 8 to 10 mm long.
+- Clip the little antenna onto the round gold socket on the back of the board.
+- Lay the body face down. Drop the screen in face first with the USB-C port at the bottom,
+  so the four pegs come up through the holes in its corner ears.
+- Stand a stilt on each peg, hollow end down.
+- Stick the antenna inside the back cover near the top, then press the cover on until it clicks.
+  To get back in, hook a finger in the cover's big opening and pull.
+- If the cover won't stay clicked on your printer, 4 M3 x 10 self-tapping screws still fit the corners.
 - The USB-C plug sits in the space under the screen. The cable goes out the slot in the bottom
   and along the groove under the stand.
 - Sit it in the stand. It leans back 10 degrees.
@@ -36,6 +45,8 @@ PUTTING IT TOGETHER
 THE METAL BODY (optional)
 plane_window_body_aluminum.step replaces part 1. It's for a machine shop, not a printer.
 Send plane_window_body_drawing.pdf with it, because the screw threads are only on the drawing.
+HOLD OFF: the metal body still has the old loose pocket and none of the pegs or the groove.
+It is being redrawn to match the printed body.
 Use 4 M3 machine screws, 6 to 8 mm, instead of the self-tapping ones.
 Put a layer of Kapton or electrical tape inside the pocket so the metal can't touch the board.
 Keep the back cover plastic. Wi-Fi can't get out of an all-metal box.
