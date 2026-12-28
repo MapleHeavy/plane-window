@@ -2,28 +2,43 @@ CABIN WINDOW CASE for the Guition JC4827W543C 4.3" screen
 
 NOTHING ELSE TO BUY. The screen, these prints and a USB-C cable are the whole thing.
 
+WHERE THIS STANDS (Dec 28 2026)
+The first version of these files did not fit. The pegs were too close together and the opening showed the
+screen's black border. This is the redrawn set.
+- Tested on a real screen with the small fit test print: the screen sits on the four pegs and the picture
+  runs right to the plastic. That first test was a bit tight, so each peg was then moved out 0.2 to 0.4 mm.
+- Not built yet: the full body, the back cover with its posts, and the stand. They are being printed now.
+If your screen is not this exact board, print cabin_window_0_fit_test.stl first. It takes about half an hour.
+
 PARTS (all print flat, no supports)
+0 fit test          flat side down               any colour. Optional. Just the pegs and the opening.
 1 body              face down on the bed         cream or off-white (matte ivory looks great)
-                    The four little pillars inside the opening are stilts that hold the screen down.
 2 window            flat side down               grey. Pick ONE of the five styles:
                                                  classic, slim, bolted, retro, exit_row
-3 back cover        flat side down               same as the body
+3 back cover        flat side down               same as the body. Snap the four thin corner tabs off afterwards.
 4 desk stand        flat side down               dark grey or black
 
-They all have the same opening, so you can swap styles later.
+All five windows have the same opening (52 x 93 mm, just inside the picture), so you can swap styles later.
 For exit_row, change to red plastic at 3.2 mm if you want red letters (the lip around the window
 comes out red too). On a multi-colour printer, just paint the letters red.
 body_and_cover_together.stl is parts 1 and 3 in one file, for print shops that charge per file.
-It needs a bed at least 220 mm wide.
+It needs a bed at least 230 mm wide.
 
 SETTINGS
 PLA or PETG, 0.2 mm layers (0.12 for the window looks nicer), 3 walls, 15 to 20% infill.
 
-BEFORE YOU PRINT
-The body and back cover were redrawn on Dec 25 2026 from caliper measurements of a real JC4827W543C:
-ear holes 110.3 x 59.5 mm apart, glass 105.5 x 67.1 mm, 5.0 mm from the front of the glass to the back
-of the board, board 1.4 mm thick. The picture on this screen sits 1.85 mm off centre, so the pegs do too.
-They have not been printed and fitted yet. Print the window first if you just want to see the look.
+SO THE CORNERS DON'T LIFT
+The body and back cover are big flat parts, and their corners like to curl off the bed.
+- Wash the plate with dish soap first.
+- Print the body alone, in the middle of the bed, with a 5 mm outer brim.
+- The back cover has its own thin tabs on the corners. Leave them on until it's done.
+- Keep the printer out of drafts and off the floor.
+
+THE MEASUREMENTS BEHIND IT
+Measured on a real JC4827W543C: glass 105.5 x 67.1 mm, 5.0 mm from the front of the glass to the back of the
+board, board 1.4 mm thick. The lit picture is 95.0 x 53.9 mm and sits about 2.3 mm off the centre of the glass,
+toward the side away from the ribbon cables. The four ear holes are about 112.85 x 62.25 mm apart and about
+3.5 mm wide. The pegs are 2.6 mm.
 
 ALIGNMENT PINS (nothing to buy)
 The body and window have matching 2 mm holes. Cut 4 bits of leftover 1.75 mm filament, 4 to 5 mm long.
@@ -33,20 +48,20 @@ PUTTING IT TOGETHER
 - Push the pins into the front of the body, then press on the window. Add a dab of superglue if it's loose.
 - Clip the little antenna onto the round gold socket on the back of the board.
 - Lay the body face down. Drop the screen in face first with the USB-C port at the bottom,
-  so the four pegs come up through the holes in its corner ears.
-- Stand a stilt on each peg, hollow end down.
+  so the four pegs come up through the holes in its corner ears. It only goes on one way.
 - Stick the antenna inside the back cover near the top, then press the cover on until it clicks.
+  Its four posts drop over the pegs and hold the board down.
   To get back in, hook a finger in the cover's big opening and pull.
 - If the cover won't stay clicked on your printer, 4 M3 x 10 self-tapping screws still fit the corners.
 - The USB-C plug sits in the space under the screen. The cable goes out the slot in the bottom
-  and along the groove under the stand.
+  and through the notch in the back of the stand.
 - Sit it in the stand. It leans back 10 degrees.
 
 THE METAL BODY (optional)
 plane_window_body_aluminum.step replaces part 1. It's for a machine shop, not a printer.
 Send plane_window_body_drawing.pdf with it, because the screw threads are only on the drawing.
-HOLD OFF: the metal body still has the old loose pocket and none of the pegs or the groove.
-It is being redrawn to match the printed body.
+HOLD OFF: the metal body is still the first version. It has the old loose pocket, the old bigger
+opening and none of the pegs. It is being redrawn to match the printed body.
 Use 4 M3 machine screws, 6 to 8 mm, instead of the self-tapping ones.
 Put a layer of Kapton or electrical tape inside the pocket so the metal can't touch the board.
 Keep the back cover plastic. Wi-Fi can't get out of an all-metal box.
