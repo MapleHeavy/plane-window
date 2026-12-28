@@ -502,19 +502,31 @@ static void cell(Cell*c,uint32_t now){
   c->dirty=0;}
 
 /* ---------- window shape: the picture is a rounded cabin window, its rim is a compass ---------- */
-#define WA (PW_W/2-.5f)
-#define WB (PW_H/2-.5f)
-#define WN 4.5f
+// WA and WB are half the window's width and height, WR its corner. The picture carries on OVER pixels past that edge.
+#if PW_K==1
+#define WA 131.3f                     // the hole in the case: 52 x 93 mm with 15 mm corners, 0.198 mm a pixel, centred on the picture
+#define WB 234.85f
+#define WR 75.8f
+#define OVER 6                        // hidden by the plastic, so a case that's a little off never shows black
+#define UNDER 1                       // how far the rim's glow goes under it too. Any more won't fit in PW_MAXRIM
+#else                                 // the phone has no plastic in front: same shape, right out to the edge of the picture
+#define WA (PW_W/2.f)
+#define WB (PW_H/2.f)
+#define WR (PW_W*75.8f/262.6f)
+#define OVER 0
+#define UNDER .5f
+#endif
+#define RIML 3.5f                     // the rim's line is this far inside the edge
 #define MAXRIM PW_MAXRIM
 typedef struct{int16_t x,y;uint16_t bg;uint8_t cov,lh;}Rim; // lh = line strength, low bit = lit last frame
 _Static_assert(sizeof(Vtx)*MV+sizeof(Rim)*MAXRIM+3*64*160<=PW_MISC_BYTES,"PW_MISC_BYTES too small");static Rim*RM;static int nrim;static int16_t inset[PW_H];static float brg,rimk;
 static int FLAT;
+static float inside(float x,float y){float u=fabsf(x-PW_W/2.f)-WA+WR,v=fabsf(y-PW_H/2.f)-WB+WR;return u>0&&v>0?WR-sqrtf(u*u+v*v):WR-fmaxf(u,v);} // pixels inside the edge, negative outside
 static void mkrim(void){nrim=0;if(FLAT){memset(inset,0,sizeof inset);return;}
-  for(int y=0;y<PW_H;y++){inset[y]=PW_W/2;float v=fabsf(y+.5f-PW_H/2)/WB,vn=powf(v,WN);
-    for(int x=0;x<PW_W;x++){float u=fabsf(x+.5f-PW_W/2)/WA,f=powf(u,WN)+vn,gx=WN*powf(u,WN-1)/WA,gy=WN*powf(v,WN-1)/WB,g=sqrtf(gx*gx+gy*gy);
-      float d=g<1e-5f?99:(1-f)/g;if(d>-.5f&&x<inset[y])inset[y]=(int16_t)x; // d = pixels inside the edge
-      if(d<=-.5f){if(y>=PW_SKY)FC[y*PW_W+x]=0;}
-      else if(d<U(6)&&nrim<MAXRIM){float l=1-fabsf(d/PW_K-2.6f)/1.7f;RM[nrim++]=(Rim){(int16_t)x,(int16_t)y,y>=PW_SKY?FC[y*PW_W+x]:(uint16_t)0,(uint8_t)(clampf(d+.5f,0,1)*255),(uint8_t)((int)(clampf(l*1.5f,0,1)*255)|1)};}}}}
+  for(int y=0;y<PW_H;y++){inset[y]=PW_W/2;
+    for(int x=0;x<PW_W;x++){float d=inside(x+.5f,y+.5f);if(d>-OVER-.5f&&x<inset[y])inset[y]=(int16_t)x;
+      if(d<=-OVER-.5f){if(y>=PW_SKY)FC[y*PW_W+x]=0;}
+      else if(d>-UNDER&&d<U(RIML+1.7f)&&nrim<MAXRIM){float l=1-fabsf(d/PW_K-RIML)/1.7f;RM[nrim++]=(Rim){(int16_t)x,(int16_t)y,y>=PW_SKY?FC[y*PW_W+x]:(uint16_t)0,(uint8_t)(clampf(d+OVER+.5f,0,1)*255),(uint8_t)((int)(clampf(l*1.5f,0,1)*255)|1)};}}}}
 // puts back what the list drew over, without working the outline out again
 static void rimback(void){for(int y=PW_SKY;y<PW_H;y++){uint16_t*p=FC+y*PW_W;for(int x=0;x<inset[y];x++)p[x]=p[PW_W-1-x]=0;}
   for(int i=0;i<nrim;i++)if(RM[i].y>=PW_SKY){RM[i].bg=FC[RM[i].y*PW_W+RM[i].x];RM[i].lh|=1;}}
@@ -524,7 +536,9 @@ static uint32_t RB[64];
 static void drawrim(uint32_t now,int on,float target,int flown,float alert,int rb){
   if(!RB[1])for(int i=0;i<64;i++){float a=i*2*PI/64;RB[i]=(uint32_t)(140+115*sinf(a))<<16|(uint32_t)(140+115*sinf(a+2.09f))<<8|(uint32_t)(140+115*sinf(a+4.19f));}
   float df=target-brg;while(df>180)df-=360;while(df<-180)df+=360;brg+=df*.12f;rimk+=((on?1.f:0.f)-rimk)*.1f;
-  float A=brg*PI/180,sx=sinf(A),sy=-cosf(A),t=1/powf(powf(fabsf(sx)/WA,WN)+powf(fabsf(sy)/WB,WN),1/WN),tx=PW_W/2+sx*t,ty=PW_H/2+sy*t,k=rimk*(.88f+.12f*sinf(now*.004f));
+  float A=brg*PI/180,sx=sinf(A),sy=-cosf(A),ax=fabsf(sx),ay=fabsf(sy),t=fminf(WA/fmaxf(ax,1e-6f),WB/fmaxf(ay,1e-6f)),cx=WA-WR,cy=WB-WR;
+  if(ax*t>cx&&ay*t>cy){float b=ax*cx+ay*cy;t=b+sqrtf(b*b-cx*cx-cy*cy+WR*WR);} // from the middle toward the plane, out to the edge
+  float tx=PW_W/2+sx*t,ty=PW_H/2+sy*t,k=rimk*(.88f+.12f*sinf(now*.004f));
   for(int y=0;y<PW_SKY;y++){uint16_t*p=FB+y*PW_W;int n=inset[y];for(int x=0;x<n;x++)p[x]=p[PW_W-1-x]=0;}
   static uint8_t SW[256];if(!SW[64])for(int i=0;i<128;i++)SW[i]=(uint8_t)(255*sinf(i*PI/128));int ka=(int)(alert*256);uint32_t sp=now>>1; // the sweep, from a table: 8000 sines a frame is too many
   int itx=(int)tx,ity=(int)ty,ik=(int)(k*256),fl=flown?(int)((.72f+.28f*sinf(now*.0035f))*256):0,al=alert>0;
@@ -743,7 +757,7 @@ void pw_log(const PwLog*L){int t=L->tab<0||L->tab>2?0:L->tab;sheet(t,LTOP,LFOOT)
   if((L->page+t)%3==1){float cx=t==1?92:186,cy=300;for(int y=U(240);y<U(362);y++)for(int x=U((int)cx-60);x<U((int)cx+60);x++){float dx=(float)x/PW_K-cx,dy=((float)y/PW_K-cy)*1.03f,d=sqrtf(dx*dx+dy*dy),a=1-fabsf(d-45)/2.6f,b=1-fabsf(d-49)/1.2f;float w=.65f+.35f*sinf(atan2f(dy,dx)*3+1);a=(a>0?a*46:0)+(b>0?b*26:0);if(a>0&&x>=0&&x<PW_W)blend(at(x,y),0x7a5230,(int)(a*w));}}   // somebody put their mug down
   for(int r=0;r<L->rows&&r<PW_LOG_ROWS;r++)for(int c=0;c<nc;c++){const char*s=L->cell[r][c];if(!s||!*s)continue;uint32_t h=(uint32_t)(r*31+c*17+L->page*7+s[0]*13+(uint8_t)s[strlen(s)-1])*2654435761u;
       int n=(int)strlen(s),w=pw_width(PW_HND_W,s),x0=U(LX[t][c]+3),x1=U(LX[t][c+1]-2),q=w>x1-x0?(w-(x1-x0)+n-1)/n:0;w-=q*n;int x=(x0+x1-w)/2+(w<x1-x0-U(3)?U((int)(h>>30)-1):0);ink(1,x,LTOP+r*LROW-U(2)+U((int)((h>>20)%3)),s,L->red[r]?REDINK:PEN,240,q);}
-  for(int i=0;i<3;i++){int y=LFOOT+U(2+i*20);if(!L->foot[i][0])continue;ink(0,U(t?84:104),y+U(3),L->foot[i][0],GRN,255,0);if(i<2)bar(U(t?80:100),y+U(19),U(264),y+U(20),RUL,200);int rt=PW_W-U(9)-inset[y+U(17)];if(rt>U(262))rt=U(262);if(L->foot[i][1])ink(1,rt-pw_width(PW_HND_W,L->foot[i][1]),y-U(3),L->foot[i][1],PEN,240,0);}
+  for(int i=0;i<3;i++){int y=LFOOT+U(2+i*20);if(!L->foot[i][0])continue;ink(0,U(t?84:104),y+U(3),L->foot[i][0],GRN,255,0);if(i<2)bar(U(t?80:100),y+U(19),U(264),y+U(20),RUL,200);int rt=PW_W-U(9)-OVER-inset[y+U(17)];if(rt>U(262))rt=U(262);if(L->foot[i][1])ink(1,rt-pw_width(PW_HND_W,L->foot[i][1]),y-U(3),L->foot[i][1],PEN,240,0);}
   for(int i=0;i<2;i++)if(L->note[i])ink(1,(PW_W-pw_width(PW_HND_W,L->note[i]))/2,LTOP+(3+i)*LROW-U(1),L->note[i],PEN,240,0);
   if(L->year&&*L->year){ink(0,U(24),LFOOT+U(5),"YEAR",GRN,255,0);ink(1,U(22),LFOOT+U(18),L->year,PEN,240,0);bar(U(20),LFOOT+U(42),U(66),LFOOT+U(43),RUL,220);}
   turner(L->page,L->pages);BD=2;}
