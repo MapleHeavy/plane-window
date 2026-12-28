@@ -2,7 +2,7 @@
 function PlaneWindow(wasm, opt) {
 const $ = i => document.getElementById(i), none = () => 0, now0 = new Date();
 const sup = (a, b, cx, cy) => { let d = ''; for (let i = 0; i <= 160; i++) { const t = i * Math.PI / 80, p = v => Math.sign(v) * Math.abs(v) ** (2 / 4.5); d += (i ? 'L' : 'M') + (cx + a * p(Math.cos(t))).toFixed(1) + ' ' + (cy + b * p(Math.sin(t))).toFixed(1); } return d + 'Z'; };
-$('o').setAttribute('d', sup(231, 337, 232, 338)); $('n').setAttribute('d', sup(208, 314, 232, 338)); $('glass').style.clipPath = `path('${sup(151, 255, 151, 255)}')`;
+$('o').setAttribute('d', sup(231, 337, 232, 338)); $('n').setAttribute('d', sup(208, 314, 232, 338)); $('glass').style.clipPath = 'inset(20.15px 19.7px round 75.8px)';   // the hole in the real case: 262.6 x 469.7, a little inside the picture
 // label, callsign, type, from, to, from city, to city, feet, knots, heading, km away, look toward, tail, built, seen
 const A = [
 ['Air Canada A220','ACA1446','BCS3','YYZ','YOW','Toronto','Ottawa',9800,290,60,4,40,'C-SAMP',2020,3],
