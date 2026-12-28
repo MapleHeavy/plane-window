@@ -1,3 +1,4 @@
+# SUPERSEDED on Dec 28 2026 by case_v2.py. This first no-screws version had the pegs too close together and did not fit a real screen.
 # Redraws the printed body and back cover so the case needs no screws, foam or glue: python3 ears.py
 # (pip install trimesh manifold3d). Reads the earlier body and cover, writes the new ones next to this script.
 #

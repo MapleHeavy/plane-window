@@ -1,5 +1,6 @@
 # The slim, bolted, retro and exit row windows. Run it from this folder: pip install numpy trimesh shapely manifold3d matplotlib, then python3 windows.py
 # They all share the opening and the four 2 mm pin holes, so a new style only needs a new outline. Files land in styles/.
+# The classic window is rebuilt from its first version by classic_v2.py.
 import numpy as np, trimesh, os
 from shapely.geometry import Polygon, Point, box, MultiPolygon
 from shapely import affinity
@@ -7,7 +8,7 @@ from shapely.ops import unary_union
 from trimesh.creation import extrude_polygon as ex
 S=48
 def rr(w,h,r): return box(-w/2+r,-h/2+r,w/2-r,h/2-r).buffer(r,quad_segs=S)
-OPEN=rr(60,101,19)                     # the opening, same as the printed body
+OPEN=rr(52,93,15)                     # the opening, same as the printed body (v2: just inside the lit picture)
 PINS=[Point(x,y).buffer(1.0,quad_segs=12) for x in(37,-37) for y in(35,-35)]
 def stack(layers):                     # [(thickness, polygon)] from the bed up
     z=0;o=[]
