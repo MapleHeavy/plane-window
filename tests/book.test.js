@@ -26,4 +26,8 @@ const real = (r, t) => r === 'W1' && t === 'GL7T' ? 'B38M' : r === 'W2' && t ===
 { const F = B.retype([['W1', 'GL7T', 1, day1, day1, 0], ['G', 'GL7T', 1, day1 + 70, day1 + 70, 1]], [['GL7T', 'W1', 2, day1, 0]], real);
   eq('a real one seen later takes over, and the right type goes in where it was seen', F.kinds, [['B38M', 'W1', 1, day1, 0], ['GL7T', 'G', 1, day1 + 70, 0]]); }
 { const K = [['B38M', 'A', 1, day1, 0]], F = B.retype([['A', 'B38M', 1, day1, day1, 0], ['Q', '', 1, day1, day1, 0]], K, real); eq('nothing wrong, nothing touched', [F.kinds, F.changed], [K, 0]); }
+// Your favourite plane rides along in a backup, so the phone and the screen can be told once
+{ const b = B.restore(B.backup({ ...full, fav: 'C-FIVS' })); eq('the favourite is in the backup', b.fav, 'C-FIVS'); eq('and the rest still is', b.flights, full.flights);
+  eq('a backup from before favourites has none', B.restore(B.backup(full)).fav, ''); want('and says nothing about one', !/favourite/.test(B.backup(full)));
+  eq('it gets cleaned like any tail', B.restore(JSON.stringify({ app: 'Plane Window', flights: [], favourite: '<b>c-fivs and more' })).fav, 'BC-FIVSAN'); eq('junk is no favourite', B.restore(JSON.stringify({ app: 'Plane Window', flights: [], favourite: { a: 1 } })).fav, ''); }
 console.log('book', ok, 'passed', bad, 'failed');
