@@ -40,6 +40,7 @@ typedef struct {
   int  lifer;                         // first time you've seen this type: its number on your life list, otherwise 0
   int  mach, vs;                      // Mach x 100 and feet a minute, 0 if unknown
   char squawk[5];                     // the four digits the plane is sending
+  int  fav;                           // 1 if this is your favourite plane
 } PwFlight;
 void pw_init(uint16_t *fb, uint16_t *sky, void *work, void *strip0, void *strip1); // fb = PW_W*PW_H pixels; sky = PW_W*PW_SKY; sky and strips in fast memory, or NULL
 void pw_show(const PwFlight *f);            // new plane: flaps flip, plane swaps
@@ -92,6 +93,24 @@ int  pw_airline(const char *iata, char *icao4); // "AC" to "ACA"
 int  pw_size(const char *type);             // length times span, to rank the biggest plane
 const char *pw_type_name(const char *type);
 int  pw_fix_type(PwFlight *f);              // call it on every plane as it comes in: the public lists get some types wrong
+// Your favourite plane: one tail number, and what was last known about it. Keep it between looks, and save it so it's still there after a restart.
+typedef struct {
+  char reg[10], type[6], callsign[10];  // the tail you picked, and its type and flight number once it has been seen
+  char near[4];                       // the airport it was at, or low and close to, when last seen. Empty out in the open
+  char from[4], to[4];                // its route, if you looked one up for that flight number. A new flight number or a landing clears it
+  uint8_t air, pad;                   // 1 flying, 0 on the ground, as of seen
+  float lat, lon; int32_t alt_ft, kts;
+  uint32_t seen, since;               // when a plane list last had it, and when it took off or landed if that was caught. Unix time, 0 for never
+  uint32_t looked;                    // when a list was last asked, whether or not it had it. Taking off and landing only count as news if somebody was watching
+} PwFav;
+enum{PW_FAV_SAME,PW_FAV_UP,PW_FAV_DOWN};
+void pw_fav_set(PwFav *v, const char *reg);   // pick a favourite. A different tail forgets the old one's whereabouts, the same one changes nothing
+// One look. o is the plane as a list has it and air says whether it's flying; o is NULL when the list answered without it. Says if it just took off or landed.
+int  pw_fav_look(PwFav *v, const PwFlight *o, int air, float lat, float lon, uint32_t now);
+int  pw_fav_wait(const PwFav *v, uint32_t now); // seconds to leave between looks, 0 if there's no favourite
+void pw_fav_rows(const PwFav *v, uint32_t now, long utc_off, int pilot, char rows[6][16]); // its board
+void pw_fav_say(const PwFav *v, uint32_t now, long utc_off, char *out, int n);             // the same in a sentence, for a settings page
+int  pw_airport_near(float lat, float lon, char iata[4], float max_km); // the closest airport we know within that far: 1 and its code, or 0
 #ifdef __cplusplus
 }
 #endif

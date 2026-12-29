@@ -178,8 +178,8 @@ static void clockText(char *o, size_t n, uint32_t at) { long l = (long)at + utcO
 // A type you've never had before. In the first few days that's nearly everything, so it only starts jumping the queue after the first 25.
 static int liferNo(const PwFlight &f, uint32_t now) { const Kind *k = f.type[0] ? kindFind(f.type) : nullptr; return k && !strcmp(k->reg, f.reg) && now - k->first < 3 * 3600UL ? (int)(k - kinds) + 1 : 0; }
 static bool newType(const PwFlight &f) { return timeOk && nKind >= 25 && f.type[0] && f.reg[0] && (!kindFind(f.type) || liferNo(f, time(nullptr))); }
-static bool wideLook(const Plane &p) { return p.f.emerg || p.f.rare || p.f.flew[0] || newType(p.f); }
-static int rankOf(const Plane &p) { return p.f.emerg ? 5 : p.f.rare == 3 ? 4 : p.f.flew[0] ? 3 : p.f.rare == 2 || p.f.lifer > 25 ? 2 : p.f.rare; }
+static bool wideLook(const Plane &p) { return p.f.emerg || p.f.fav || p.f.rare || p.f.flew[0] || newType(p.f); }
+static int rankOf(const Plane &p) { return p.f.emerg ? 5 : p.f.rare == 3 || p.f.fav ? 4 : p.f.flew[0] ? 3 : p.f.rare == 2 || p.f.lifer > 25 ? 2 : p.f.rare; }
 static Plane *scan; static float curKm = 0; static uint32_t curSince = 0;
 
 // 7700 is an emergency, 7600 a dead radio, 7500 a hijack. Pilots brush past them while turning the dial, so a plane has to still be sending it on a second look.
@@ -195,7 +195,7 @@ static bool readPlane(JsonObject o, Plane &q, int thisYear) {
   if (!o["alt_baro"].is<int>() || !o["lat"].is<float>()) return false; int alt = o["alt_baro"]; if (alt < 150) return false;
   memset(&q, 0, sizeof q); q.lat = o["lat"]; q.lon = o["lon"]; strlcpy(q.hex, o["hex"] | "", sizeof q.hex); PwFlight &f = q.f;
   upper(f.callsign, sizeof f.callsign, o["flight"] | ""); for (int i = strlen(f.callsign) - 1; i >= 0 && f.callsign[i] == ' '; i--) f.callsign[i] = 0;
-  upper(f.reg, sizeof f.reg, o["r"] | ""); upper(f.type, sizeof f.type, o["t"] | ""); strlcpy(f.cat, o["category"] | "", sizeof f.cat); strlcpy(f.squawk, o["squawk"] | "", sizeof f.squawk);
+  upper(f.reg, sizeof f.reg, o["r"] | ""); f.fav = cfg.fav[0] && !strcmp(f.reg, cfg.fav); upper(f.type, sizeof f.type, o["t"] | ""); strlcpy(f.cat, o["category"] | "", sizeof f.cat); strlcpy(f.squawk, o["squawk"] | "", sizeof f.squawk);
   if (!f.callsign[0]) strlcpy(f.callsign, f.reg[0] ? f.reg : q.hex, sizeof f.callsign); pw_fix_type(&f);
   f.alt_ft = alt; f.kts = (int)lroundf(o["gs"] | 0.0f); f.heading = (int)(o["track"] | 0.0f); f.mach = (int)lroundf((o["mach"] | 0.0f) * 100); f.vs = (int)(o["baro_rate"] | 0.0f); f.dist_km = kmBetween(cfg.lat, cfg.lon, q.lat, q.lon); f.bearing = bearingTo(cfg.lat, cfg.lon, q.lat, q.lon);
   int y = o["year"].is<int>() ? o["year"].as<int>() : atoi(o["year"] | "0"); if (y > 1930 && y <= thisYear) { f.built = y; f.age = thisYear - y; }
@@ -231,6 +231,28 @@ static void countToday(Plane &p, uint32_t now) {
     if (newToday) { today.planes++; if (first) today.fresh++; if (p.f.flew[0]) today.rides++; int z = pw_size(p.f.type); if (z > today.bigSize) { today.bigSize = z; strlcpy(today.big, pw_type_name(p.f.type), sizeof today.big); } if (p.f.built && (!today.oldest || p.f.built < today.oldest)) today.oldest = p.f.built; } }
   s->last = now; p.f.seen = s->count; p.f.lifer = liferNo(p.f, now); xSemaphoreGive(lock);
 }
+// ---- your favourite plane, wherever it is ------------------------------------------------------------
+// One tail number, asked after every few minutes. The rules for what counts as taking off and landing are in planewindow.c, shared with the phone app.
+static volatile int favEvent = 0; static volatile uint32_t favEventAt = 0;   // it just took off or landed, for the screen side to announce
+static void favKeep(bool now) { static PwFav saved; static uint32_t at = 0; xSemaphoreTake(lock, portMAX_DELAY); PwFav v = fav; xSemaphoreGive(lock);   // flash wears out, so only what's changed, and not more than every half hour unless something happened
+  if (!memcmp(&v, &saved, sizeof v) || (!now && at && millis() - at < 30 * 60000UL)) return; saved = v; at = millis() | 1; saveFav(); }
+static bool fetchFav() {   // false means try again soon
+  char reg[10], u[80]; strlcpy(reg, cfg.fav, sizeof reg); if (!reg[0]) return true; static uint8_t src = 0; String b; JsonDocument d(&psa); bool got = false;
+  for (int i = 0; i < 2 && !got; i++) { snprintf(u, sizeof u, src ? "https://api.adsb.lol/v2/reg/%s" : "https://opendata.adsb.fi/api/v2/registration/%s", reg); got = get(u, b) == 200 && !deserializeJson(d, b, DeserializationOption::Filter(planeFilter())) && d["ac"].is<JsonArray>(); if (!got) src ^= 1; }
+  if (!got) return false;
+  PwFlight f; memset(&f, 0, sizeof f); bool have = false, air = false; float la = 0, lo = 0; uint32_t now = time(nullptr);
+  for (JsonObject o : d["ac"].as<JsonArray>()) { char r[10]; upper(r, sizeof r, o["r"] | ""); if (strcmp(r, reg) || !o["lat"].is<float>()) continue;   // only the tail we asked for, and only if they know where it is
+    have = true; la = o["lat"]; lo = o["lon"]; float gs = o["gs"] | 0.0f; air = o["alt_baro"].is<int>() && gs > 60; strlcpy(f.reg, reg, sizeof f.reg); upper(f.type, sizeof f.type, o["t"] | "");
+    upper(f.callsign, sizeof f.callsign, o["flight"] | ""); for (int i = strlen(f.callsign) - 1; i >= 0 && f.callsign[i] == ' '; i--) f.callsign[i] = 0; if (!f.callsign[0]) strlcpy(f.callsign, reg, sizeof f.callsign);
+    pw_fix_type(&f); f.alt_ft = air ? o["alt_baro"].as<int>() : 0; f.kts = (int)lroundf(gs); break; }
+  xSemaphoreTake(lock, portMAX_DELAY); if (strcmp(fav.reg, reg)) { xSemaphoreGive(lock); return true; }   // you picked another one while this was out asking
+  int ev = pw_fav_look(&fav, have ? &f : nullptr, air, la, lo, now); bool needRoute = have && air && !fav.from[0]; xSemaphoreGive(lock);
+  if (needRoute) { const Route *r = route(f.callsign, true); if (r && r->known && plausible(r, la, lo)) { xSemaphoreTake(lock, portMAX_DELAY); if (!strcmp(fav.reg, reg) && !strcmp(fav.callsign, f.callsign)) { strlcpy(fav.from, r->from, 4); strlcpy(fav.to, r->to, 4); } xSemaphoreGive(lock); } }
+  if (ev) { favEventAt = millis(); favEvent = ev; Serial.printf("[fav] %s %s\n", reg, ev == PW_FAV_UP ? "took off" : "landed"); } favKeep(ev != 0); return true;
+}
+// It's one of the planes over you right now. That's a free look, and the live board is already calling it out, so there's nothing more to announce.
+static void favOverhead(const Plane &p, uint32_t now) { xSemaphoreTake(lock, portMAX_DELAY); pw_fav_look(&fav, &p.f, 1, p.lat, p.lon, now); xSemaphoreGive(lock); favKeep(false); }
+
 static char wantRoute[8] = "";   // the plane picked from the list
 static const Route *addRoute(Plane &p) {
   const Route *r = route(p.f.callsign, true); if (!r || !r->known || !plausible(r, p.lat, p.lon)) return nullptr;
@@ -251,6 +273,7 @@ static bool fetchSky() {
   if (cfg.alerts && emgAt && millis() - emgAt < 90000) { bool in = false; for (int i = 0; i < n; i++) if (!strcmp(scan[i].hex, emg.hex)) in = true; if (!in) { if (n == MAXP) n--; scan[n++] = emg; } }
   if (santaUp()) { if (n == MAXP) n--; memmove(scan + 1, scan, n * sizeof(Plane)); santa(scan[0]); n++; }
   uint32_t now = time(nullptr); if (timeOk) for (int i = 0; i < n; i++) countToday(scan[i], now);
+  if (timeOk) for (int i = 0; i < n; i++) if (scan[i].f.fav) { favOverhead(scan[i], now); break; }
   // choose who gets the window: special first, otherwise nearest, but don't flick between two neighbours
   int best = -1, keep = -1; for (int i = 0; i < n; i++) { if (sky.have && !strcmp(scan[i].hex, sky.cur.hex)) keep = i; if (!cfg.alerts && scan[i].f.dist_km > cfg.radiusKm) continue; if (best < 0 || (cfg.alerts && rankOf(scan[i]) > rankOf(scan[best]))) best = i; }
   if (keep >= 0 && best >= 0 && best != keep && (!cfg.alerts || rankOf(scan[keep]) >= rankOf(scan[best])) && (scan[best].f.dist_km > scan[keep].f.dist_km * .6f || millis() - curSince < 25000)) best = keep;

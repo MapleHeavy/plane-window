@@ -14,7 +14,7 @@
 #include "web.h"
 
 Settings cfg; Sorting sorting[3]; Sky sky; Today today; SemaphoreHandle_t lock;
-volatile bool wantLocate = false, wantFetch = false, wantForgetWifi = false, wantSleep = false, wantWake = false; volatile int wantMode = -1; volatile bool wantTrip = false, wantTrack = false, wantMetar = false, wantLook = false; volatile int tripFound = 0; Airport metar;
+volatile bool wantLocate = false, wantFetch = false, wantForgetWifi = false, wantSleep = false, wantWake = false; volatile int wantMode = -1; volatile bool wantTrip = false, wantTrack = false, wantMetar = false, wantLook = false; volatile int tripFound = 0; Airport metar; PwFav fav; volatile bool wantFav = false;
 long utcOff = 0; bool timeOk = false; char netState[40] = "STARTING";
 static volatile bool online = false, portal = false, asleep = false, forced = false; static char shown[8] = "";
 static bool localOk() { return timeOk && (sky.tempOk || cfg.utcKnown); }
@@ -48,7 +48,7 @@ static void pushBoard() { for (int y = PW_SKY; y < PW_H; y += 139) push(fb, y, m
 static void light(int v) { static int now = -1; if (v != now) { now = v; lcd.setBrightness(v); } }
 
 // ---- boards that aren't a plane ------------------------------------------------------------------
-enum { LIVE, CLOCK, AIRPORT, RECAP, LOGBOOK, TRIP, TRACK, SIGN, LISTVIEW }; enum { BOARDS = LISTVIEW };
+enum { LIVE, CLOCK, AIRPORT, RECAP, LOGBOOK, TRIP, TRACK, FAV, SIGN, LISTVIEW }; enum { BOARDS = LISTVIEW };
 static int mode = LIVE; static bool pageUp = false; static int pageKind = -1;
 static char rowText[6][16]; static const char *rowPtr[6];
 static void rows(const char *a, const char *b = "", const char *c = "", const char *d = "", const char *e = "", const char *f = "") { const char *r[] = {a, b, c, d, e, f}; for (int i = 0; i < 6; i++) { strlcpy(rowText[i], r[i], 16); rowPtr[i] = rowText[i]; } }
@@ -97,13 +97,16 @@ static void fillPage(int kind) {
     else if (k.route) { if (cfg.pilot) snprintf(e, 16, "%.0fNM TO GO", trackLeft(k, now) / 1.852f); else snprintf(e, 16, "%.0fKM TO GO", trackLeft(k, now)); uint32_t at = trackLands(k, now); int mi = (at - now + 30) / 60; if (flip) { if (mi >= 60) snprintf(g, 16, "IN %dH %02dM", mi / 60, mi % 60); else snprintf(g, 16, "IN %d MIN", mi); } else { clockText(h, 16, at); snprintf(g, 16, "LANDS %s", h); } }
     else { strcpy(e, "IN THE AIR"); g[0] = 0; }
     rows(a, cfg.trackWho[0] ? cfg.trackWho : "TRACKING", b, c, e, g); }
+  else if (kind == FAV) {
+    if (!cfg.fav[0]) { rows("NO FAVE", "PICK A PLANE", "AT", "PLANEWINDOW", ".LOCAL", ""); return; }
+    xSemaphoreTake(lock, portMAX_DELAY); PwFav v = fav; xSemaphoreGive(lock); char r[6][16]; pw_fav_rows(&v, time(nullptr), utcOff, cfg.pilot, r); if (!timeOk && v.seen) { strcpy(r[3], "NO CLOCK YET"); r[4][0] = r[5][0] = 0; } rows(r[0], r[1], r[2], r[3], r[4], r[5]); }
   else rows(cfg.big, cfg.line);
 }
 static void showPage(int kind) {
   fillPage(kind);
-  static char typeUp[6] = ""; bool typeNew = kind == TRACK && strcmp(typeUp, trk.f.type);   // its type just became known, so the right plane can fly in
+  static char typeUp[6] = ""; bool typeNew = (kind == TRACK && strcmp(typeUp, trk.f.type)) || (kind == FAV && strcmp(typeUp, fav.type));   // its type just became known, so the right plane can fly in
   static bool eggUp = false; bool egg = kind == AIRPORT && eggOn();
-  if (!pageUp || pageKind != kind || typeNew || egg != eggUp) { PwFlight f; memset(&f, 0, sizeof f); bool plane = kind == TRIP && cfg.tripTo[0]; eggUp = egg; if (egg) { strcpy(f.callsign, "VDA1"); strcpy(f.type, "A124"); strcpy(f.reg, "RA-82078"); f.heading = 250; plane = true; } else if (kind == TRACK) { xSemaphoreTake(lock, portMAX_DELAY); f = trk.f; xSemaphoreGive(lock); strlcpy(typeUp, f.type, sizeof typeUp); plane = cfg.trackFlight[0] && f.type[0]; } else if (plane) { char ic[5] = "ACA"; pw_airline(cfg.tripFlight, ic); snprintf(f.callsign, sizeof f.callsign, "%s1", ic); strlcpy(f.type, cfg.tripType, sizeof f.type); f.heading = 200; } pw_page(rowPtr, plane ? &f : nullptr); pageUp = true; pageKind = kind; }
+  if (!pageUp || pageKind != kind || typeNew || egg != eggUp) { PwFlight f; memset(&f, 0, sizeof f); bool plane = kind == TRIP && cfg.tripTo[0]; eggUp = egg; if (egg) { strcpy(f.callsign, "VDA1"); strcpy(f.type, "A124"); strcpy(f.reg, "RA-82078"); f.heading = 250; plane = true; } else if (kind == TRACK) { xSemaphoreTake(lock, portMAX_DELAY); f = trk.f; xSemaphoreGive(lock); strlcpy(typeUp, f.type, sizeof typeUp); plane = cfg.trackFlight[0] && f.type[0]; } else if (kind == FAV) { xSemaphoreTake(lock, portMAX_DELAY); PwFav v = fav; xSemaphoreGive(lock); strlcpy(f.callsign, v.callsign[0] ? v.callsign : v.reg, sizeof f.callsign); strlcpy(f.type, v.type, sizeof f.type); strlcpy(f.reg, v.reg, sizeof f.reg); f.heading = 250; strlcpy(typeUp, f.type, sizeof typeUp); plane = cfg.fav[0] && f.type[0]; } else if (plane) { char ic[5] = "ACA"; pw_airline(cfg.tripFlight, ic); snprintf(f.callsign, sizeof f.callsign, "%s1", ic); strlcpy(f.type, cfg.tripType, sizeof f.type); f.heading = 200; } pw_page(rowPtr, plane ? &f : nullptr); pageUp = true; pageKind = kind; }
   else pw_page_rows(rowPtr);
   pw_rim(kind == AIRPORT ? airportRim() : 0);
 }
@@ -168,7 +171,7 @@ static void tap(int x, int y) {
   if (mode == LOGBOOK) { int h = pw_log_hit(x, y); if (h >= 10) sortBy(h - 10); else if (h < 4) { if (h != logTab || !logUp) openLog(h, -1); } else { int p = logPage + (h == 5 ? 1 : -1); if (p >= 0 && p < logPages) openLog(logTab, p); } modeSince = millis(); return; }
   if (y < PW_SKY) pw_zoom(); else if (mode == AIRPORT && !eggOn() && (eggUntil = (millis() + 15000) | 1, eggOn())) pageUp = false; else { eggUntil = 0; openList(); }   // a second tap puts the weather back and opens the list
 }
-static void swipe(int dir) { int m = mode == LISTVIEW ? LIVE : mode; m = (m + dir + BOARDS) % BOARDS; if (m == TRACK && !cfg.trackFlight[0]) m += dir; go(m); }   // no flight to track, no board for it
+static void swipe(int dir) { int m = mode == LISTVIEW ? LIVE : mode; do m = (m + dir + BOARDS) % BOARDS; while ((m == TRACK && !cfg.trackFlight[0]) || (m == FAV && !cfg.fav[0])); go(m); }   // no flight to track or no favourite, no board for it
 static void touchPoll() {
   static uint32_t last = 0; static bool down = false, pull = false; static int x0, y0, x1, moved; static uint32_t t0; static float sy; if (millis() - last < 15) return; last = millis();
   TOUCHINFO ti; bool hit = touch.getSamples(&ti) > 0 && ti.count > 0;
@@ -191,6 +194,8 @@ static WiFiManager wm;
 #ifndef TRACK_HURRY
 #define TRACK_HURRY 1
 #define EMERG_HURRY 1
+#define FAV_HURRY 1
+#define FAV_HOLD 90000   // how long your favourite keeps the board when it takes off or lands
 #endif
 static void netLoop(void *) {
   WiFi.mode(WIFI_STA); WiFi.setHostname("planewindow"); wm.setConfigPortalBlocking(false); wm.setTitle("Plane window"); wm.setClass("invert"); wm.setShowInfoUpdate(false); wm.setScanDispPerc(true); wm.setMinimumSignalQuality(10);
@@ -215,6 +220,9 @@ static void netLoop(void *) {
       if (!asleep && (int32_t)(now - nextMetar) >= 0) nextMetar = millis() + (fetchMetar() ? 10 * 60000UL : 90000UL);
       static uint32_t nextEmerg = 0; static uint32_t skyAt = 0; if (!asleep && cfg.alerts && (int32_t)(now - nextEmerg) >= 0 && now - skyAt > 2000 && (int32_t)(now - nextSky) < 0) { fetchEmergency(); if ((int32_t)(nextSky - millis()) < 2000 || (emgAt && millis() - emgAt < 1000)) nextSky = millis() + 2000;   // the free services allow one question a second
         nextEmerg = millis() + (codeWaiting() || (emgAt && millis() - emgAt < 90000) ? 15000 : 60000) / EMERG_HURRY; }
+      // your favourite plane gets asked after between looks at the sky, so the two never land in the same second. It carries on overnight, so the morning knows where it is
+      static uint32_t nextFav = 0; if (wantFav) { wantFav = false; nextFav = now; }
+      if (cfg.fav[0] && timeOk && (int32_t)(now - nextFav) >= 0 && now - skyAt > 2000 && (asleep || (int32_t)(nextSky - now) > 2000)) { bool ok = fetchFav(); xSemaphoreTake(lock, portMAX_DELAY); int w = pw_fav_wait(&fav, time(nullptr)); xSemaphoreGive(lock); if (mode == FAV && !asleep) w = min(w, 60); nextFav = millis() + (ok ? w * 1000UL : 60000UL) / FAV_HURRY; if ((int32_t)(nextSky - millis()) < 2000) nextSky = millis() + 2000; }
       if (!asleep && (wantFetch || (int32_t)(now - nextSky) >= 0)) { wantFetch = false; bool ok = fetchSky(); backoff = ok ? 0 : min<uint32_t>(backoff * 2 + 10000, 300000); skyAt = millis(); nextSky = skyAt + cfg.refresh * 1000UL + backoff; }
     }
     seenSave(asleep); vTaskDelay(pdMS_TO_TICKS(4));
@@ -224,7 +232,7 @@ static void netLoop(void *) {
 // ---- start ---------------------------------------------------------------------------------------
 static void *fast(size_t n) { return heap_caps_malloc(n, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT); }
 void setup() {
-  Serial.begin(115200); lock = xSemaphoreCreateMutex(); netBegin(); loadSettings(); loadSorting(); utcOff = cfg.utc; storeBegin(); flownLoad();
+  Serial.begin(115200); lock = xSemaphoreCreateMutex(); netBegin(); loadSettings(); loadFav(); loadSorting(); utcOff = cfg.utc; storeBegin(); flownLoad();
   fb = (uint16_t *)heap_caps_calloc(PW_W * PW_H, 2, MALLOC_CAP_SPIRAM); void *work = heap_caps_malloc(PW_WORK_BYTES, MALLOC_CAP_SPIRAM);
   scan = (Plane *)heap_caps_calloc(MAXP, sizeof(Plane), MALLOC_CAP_SPIRAM); view = (Plane *)heap_caps_calloc(MAXP, sizeof(Plane), MALLOC_CAP_SPIRAM); routes = (Route *)heap_caps_calloc(MAXR, sizeof(Route), MALLOC_CAP_SPIRAM); logIdx = (uint16_t *)heap_caps_calloc(MAXS, 2, MALLOC_CAP_SPIRAM);
   strip = (uint16_t *)heap_caps_malloc(4000, MALLOC_CAP_DMA);
@@ -270,6 +278,9 @@ void loop() {
     // your own flight takes over once when it leaves the ground, and whoever you're following does half an hour out
     static bool left = false; if (trk.up && !trk.down) { if (!left) { left = true; if (!strcmp(cfg.trackWho, "OUR FLIGHT") && !paper()) go(TRACK); } } else if (!trk.up) left = false;
     static bool soon = false; if (trk.up && !trk.down && !trk.ground && trk.route && timeOk) { uint32_t t = time(nullptr); if (trackLands(trk, t) - t < 1800) { if (!soon) { soon = true; go(TRACK); } } else soon = false; } else if (!trk.up) soon = false;
+    // your favourite plane taking off or landing gets the board for a minute and a half, then it goes back to what was up. It doesn't butt in on the logbook, the list or an emergency
+    static uint32_t favUntil = 0; static int favBack = LIVE; if (favEvent) { bool stale = millis() - favEventAt > 60000; favEvent = 0; if (!stale && cfg.fav[0] && !paper() && mode != FAV && !(have && cur.f.emerg)) { favBack = mode; go(FAV); favUntil = (now + FAV_HOLD) | 1; } }
+    if (favUntil && (mode != FAV || (int32_t)(now - favUntil) >= 0)) { if (mode == FAV) go(favBack); favUntil = 0; }
     if (mode == LISTVIEW) { if ((int32_t)(now - modeSince) > 30000) go(LIVE); }
     else if (mode == LOGBOOK) { if (!logUp) openLog(logTab, -1); else if (logRev != bookRev) openLog(logTab, logPage); else if ((int32_t)(now - modeSince) > 120000) go(LIVE); }
     else if (mode == LIVE) {

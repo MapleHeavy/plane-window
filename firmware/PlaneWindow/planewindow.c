@@ -562,16 +562,16 @@ void pw_rim(uint32_t colour){RIMC=colour;}
 static const struct{char icao[4];const char*say;}RADIO[]={{"BAW","SPEEDBIRD"},{"JZA","JAZZ"},{"WEN","ENCORE"},{"TSC","AIR TRANSAT"},{"EDV","ENDEAVOR"},{"AFR","AIRFRANS"},{"PVL","PROVINCIAL"},{"EJA","EXECJET"},{"VJT","VISTA"},{"VJH","VISTA AM"},{"RPA","BRICKYARD"},{"GJS","LINDBERGH"},{"ASH","AIR SHUTTLE"},{"ENY","ENVOY"},{"PDT","PIEDMONT"},{"JIA","BLUE STREAK"},{"VIR","VIRGIN"},{"EIN","SHAMROCK"},{"ICE","ICEAIR"},{"SAS","SCANDINAVIAN"},{"TAP","AIR PORTUGAL"},{"ITY","ITARROW"},{"BEL","BEELINE"},{"RZO","AIR AZORES"},{"TOM","TOMJET"},{"QTR","QATARI"},{"RJA","JORDANIAN"},{"CAL","DYNASTY"},{"ANA","ALL NIPPON"},{"GTI","GIANT"},{"CKS","CONNIE"},{"RCH","REACH"},{"CFC","CANFORCE"},{"ABX","ABEX"},{"CSN","CHINA SOUTHERN"},{"EZY","EASY"},{"IGO","IFLY"},{"WZZ","WIZZ AIR"},{"AXM","RED CAP"},{"SAA","SPRINGBOK"},{"VOZ","VELOCITY"},{"MXY","MOXY"},{"NOZ","NORDIC"},{"ANZ","NEW ZEALAND"},{"EXS","CHANNEX"},{"TRA","TRANSAVIA"},{"AEE","AEGEAN"},{"QFA","QANTAS"},{"AKT","ARCTIC"},{"CRQ","CREE"},{"GLR","GLACIER"},{"PCO","PASCO"}};
 static int wide(void){ // 1 heavy, 2 super: the word goes on the end of the callsign
   if(!strcmp(F.type,"A388"))return 2;if(!strncmp(F.cat,"A5",2))return 1;static const char T[]="A306 A310 A332 A333 A337 A338 A339 A342 A343 A345 A346 A359 A35K B742 B744 B748 B762 B763 B764 B772 B77L B77W B779 B788 B789 B78X MD11 DC10 C17 C5M K35R A124 A400";return strlen(F.type)>2&&strstr(T,F.type)!=0;}
-static int kinds(int*k){int n=0;if(F.emerg)k[n++]=5;if(F.lifer)k[n++]=6;k[n++]=0;k[n++]=1;if(F.flew[0])k[n++]=4;if(PILOT&&F.squawk[0])k[n++]=7;if(F.built&&F.reg[0])k[n++]=2;if(!F.flew[0]&&F.reg[0])k[n++]=3;return n;}
+static int kinds(int*k){int n=0;if(F.emerg)k[n++]=5;if(F.fav)k[n++]=8;if(F.lifer)k[n++]=6;k[n++]=0;k[n++]=1;if(F.flew[0])k[n++]=4;if(PILOT&&F.squawk[0])k[n++]=7;if(F.built&&F.reg[0])k[n++]=2;if(!F.flew[0]&&F.reg[0])k[n++]=3;return n;}
 static void route(uint32_t now){char b[40];snprintf(b,40,"%s>%s",F.from,F.to);setrow(0,F.from[0]&&F.to[0]?b:"--- ---",now);}
-static void shout(uint32_t now){char b[40];if(F.emerg)snprintf(b,40," %d",F.emerg);else snprintf(b,40,"%s",F.flew[0]?"MY RIDE":isanta(F.type)?"HOHOHO":F.rare==3?"NOMADIC":F.rare==2?" FAMOUS":F.rare?"LOOK UP":" LIFER");setrow(0,b,now);}
+static void shout(uint32_t now){char b[40];if(F.emerg)snprintf(b,40," %d",F.emerg);else snprintf(b,40,"%s",F.fav?"MY FAVE":F.flew[0]?"MY RIDE":isanta(F.type)?"HOHOHO":F.rare==3?"NOMADIC":F.rare==2?" FAMOUS":F.rare?"LOOK UP":" LIFER");setrow(0,b,now);}
 static void who(uint32_t now){char b[48];const char*num=F.callsign;while(*num>='A'&&*num<='Z')num++; // "SPEEDBIRD 99 HEAVY", over two turns if it doesn't fit
   if(!PILOT||num-F.callsign!=3||!*num){setrow(1,nL->name,now);return;}const char*nm=nL->name;for(unsigned i=0;i<sizeof RADIO/sizeof*RADIO;i++)if(!strncmp(F.callsign,RADIO[i].icao,3))nm=RADIO[i].say;
   int w=wide(),odd=phase&1;const char*hv=w==2?" SUPER":w?" HEAVY":"";int a=(int)strlen(nm),n=(int)strlen(num),h=(int)strlen(hv);
   if(a+1+n+h<=14)snprintf(b,48,"%s %s%s",nm,num,hv);else if(odd&&h)snprintf(b,48,"%s%s",num,hv);else if(a+1+n<=14)snprintf(b,48,"%s %s",nm,num);else snprintf(b,48,"%s",nm);setrow(1,b,now);}
 static void text(uint32_t now,int all){char b[40];
-  if(all){phase=0;tshow=now;hold=F.emerg||F.flew[0]||F.rare||F.lifer;if(hold)shout(now);else route(now);tcity=now;}
-  int ks[8],kn=kinds(ks);cityside=ks[phase%kn];who(now);
+  if(all){phase=0;tshow=now;hold=F.emerg||F.fav||F.flew[0]||F.rare||F.lifer;if(hold)shout(now);else route(now);tcity=now;}
+  int ks[10],kn=kinds(ks);cityside=ks[phase%kn];who(now);
   char no2[12];{const char*num=F.callsign;while(*num>='A'&&*num<='Z')num++;if(nL->iata[0])snprintf(no2,12,"%s%s",nL->iata,num);else snprintf(no2,12,"%s",F.callsign);}
   const char*nm=!strcmp(nS->code,F.type)&&!PILOT?nS->name:F.type;if(strlen(no2)+strlen(nm)>13)nm=F.type;int sp=14-(int)strlen(no2)-(int)strlen(nm);if(sp<1)sp=1;snprintf(b,40,"%s%*s%s",no2,sp,"",nm);
   if(cityside==2&&F.built)snprintf(b,40,"BUILT %d %2dY",F.built,F.age);
@@ -581,7 +581,7 @@ static void text(uint32_t now,int all){char b[40];
   if(cityside==7){if(F.vs>250)snprintf(b,40,"CLIMB %dFPM",F.vs);else if(F.vs<-250)snprintf(b,40,"DESC %dFPM",-F.vs);else snprintf(b,40,"LEVEL HDG %03d",F.heading);}
   setrow(3,b,now);
   if(cityside==5)snprintf(b,40,"%s",F.emerg==7600?"RADIO OUT 7600":F.emerg==7500?"HIJACK 7500":"EMERGENCY 7700");else if(cityside==6)snprintf(b,40,"LIFER NO %d",F.lifer);else if(cityside==7)snprintf(b,40,"SQUAWK %s",F.squawk);
-  else if(cityside==4)snprintf(b,40,"FLEW %s",F.flew);else if(cityside>1&&F.reg[0])snprintf(b,40,"TAIL %s",F.reg);else if(isanta(F.type))snprintf(b,40,"%s",cityside?"TO YOUR ROOF":"FROM NORTHPOLE");else if(F.from[0]&&F.to[0])snprintf(b,40,cityside?"TO %s":"FROM %s",cityside?F.to_city:F.from_city);else snprintf(b,40,"ROUTE UNKNOWN");setrow(2,b,now);
+  else if(cityside==8)snprintf(b,40,"MY FAVOURITE");else if(cityside==4)snprintf(b,40,"FLEW %s",F.flew);else if(cityside>1&&F.reg[0])snprintf(b,40,"TAIL %s",F.reg);else if(isanta(F.type))snprintf(b,40,"%s",cityside?"TO YOUR ROOF":"FROM NORTHPOLE");else if(F.from[0]&&F.to[0])snprintf(b,40,cityside?"TO %s":"FROM %s",cityside?F.to_city:F.from_city);else snprintf(b,40,"ROUTE UNKNOWN");setrow(2,b,now);
   if(PILOT){char a[16],v[16];if(F.alt_ft>=18000)snprintf(a,16,"FL%03d",(F.alt_ft+50)/100);else snprintf(a,16,"%dFT",F.alt_ft);if(F.mach>=40&&phase%2==0)snprintf(v,16,"M.%02d",F.mach);else snprintf(v,16,"%dKT",F.kts);snprintf(b,40,"%-7s%6s",a,v);}
   else snprintf(b,40,"%5dFT %3dKT",F.alt_ft,F.kts);setrow(4,b,now);
   static const char*W[]={"N","NE","E","SE","S","SW","W","NW"};if(F.dist_km<1.5f)snprintf(b,40,"  LOOK UP");else if(PILOT)snprintf(b,40,"BRG %03d%3dNM",F.bearing,(int)(F.dist_km/1.852f+.5f));else snprintf(b,40,"LOOK %-2s%3dKM",W[((F.bearing+22)/45)&7],(int)(F.dist_km+.5f));setrow(5,b,now);}
@@ -598,7 +598,7 @@ void pw_list(const PwFlight*l,int n){listed=n>PW_LIST_ROWS?PW_LIST_ROWS:n;if(!li
   tiny((PW_W-8*PW_TNY_W)/2,U(26),"OVERHEAD",0x00e676);
   if(n<1)tiny((PW_W-13*PW_TNY_W)/2,U(220),"NOTHING ABOVE",0x9aa0a6);
   for(int i=0;i<n&&i<PW_LIST_ROWS;i++){int y=PW_LIST_TOP+i*PW_LIST_H;const PwFlight*f=l+i;int s=f->callsign[0]&&f->flew[0]?1:0;
-    tiny(U(26),y+U(2),f->callsign,f->emerg?0xff3b30:s?0xffc21a:f->rare?0xff6b5e:0x00e676);snprintf(b,sizeof b,"%.1fKM",(double)f->dist_km);tiny(PW_W-U(26)-(int)strlen(b)*PW_TNY_W,y+U(2),b,0x4fc3f7);
+    tiny(U(26),y+U(2),f->callsign,f->emerg?0xff3b30:f->fav?0xff5fa2:s?0xffc21a:f->rare?0xff6b5e:0x00e676);snprintf(b,sizeof b,"%.1fKM",(double)f->dist_km);tiny(PW_W-U(26)-(int)strlen(b)*PW_TNY_W,y+U(2),b,0x4fc3f7);
     snprintf(b,sizeof b,"%dFT",f->alt_ft);tiny(U(26),y+U(21),b,0x66bb6a);tiny(U(116),y+U(21),f->type,0x8b9299);snprintf(b,sizeof b,"%dKT",f->kts);tiny(PW_W-U(26)-(int)strlen(b)*PW_TNY_W,y+U(21),b,0xffb74d);}
   BD=2;}
 int pw_list_hit(int y){int k=(y-PW_LIST_TOP)/PW_LIST_H;return y>=PW_LIST_TOP&&k<listed?k:-1;}
@@ -721,7 +721,7 @@ void pw_tick(uint32_t now){T0=now;if(listed)return;if(skyH!=HOUR)mksky();
     for(int i=0;i<26;i++){uint32_t h=(uint32_t)(i+7)*2246822519u;float cyc=7+(h>>28),p=fmodf(s+(h&255)*.1f,cyc)/cyc;int x=(h>>8)%272;float y=((h>>16)&127)+(p>.7f?(p-.7f)*(p-.7f)*1500:0);if(y<PW_SKY/PW_K-2){glow(U(x),U(y),2.6f,0xffffff,.55f);glow(U(x+.8f),U(y+1.2f),1.8f,0x41586e,.5f);}}}
   if(wx==PW_SNOW)for(int i=0;i<130;i++){uint32_t h=(uint32_t)(i+3)*2654435761u;float z=.45f+(h>>28)/12.f,y=fmodf((h&1023)+s*(18+z*26),PW_SKY/PW_K+6)-3,x=fmodf((h>>10&1023)+s*z*9+7*sinf(s*.8f+i),272);glow(U(x),U(y),.9f+z,0xffffff,.9f);}
   if(FLASH>0){int a=(int)(FLASH*255);for(int i=0;i<PW_W*PW_SKY;i++)blend(FB+i,0xdfe7ff,a);}
-  int me=mode==0&&F.flew[0]&&!F.emerg,up=mode==0&&(have||pend)&&!gone;FLC=mode?RIMC:0xffc21a;ALC=F.emerg?0xff2414:F.rare==2?0x9fe6ff:F.rare?0xff3b30:0x46e08c;
+  int me=mode==0&&(F.flew[0]||F.fav)&&!F.emerg,up=mode==0&&(have||pend)&&!gone;FLC=mode?RIMC:F.fav?0xff5fa2:0xffc21a;ALC=F.emerg?0xff2414:F.rare==2?0x9fe6ff:F.rare?0xff3b30:0x46e08c;
   drawrim(now,up,F.bearing,me||(mode&&RIMC),mode==0&&F.emerg?1:mode==0&&(F.rare||F.lifer)&&!me?clampf(((F.rare==2?14000:9000)-(float)(now-tshow))/1500,0,1):0,up&&F.rare==3&&!F.emerg?isanta(F.type)?2:1:0);}
 
 /* ---------- the window shade: laid over the finished picture on its way out ---------- */
@@ -879,3 +879,58 @@ void pw_map(const PwHop*h,int n,int page){Chart*G=(Chart*)(void*)TB;bakerow=0;me
   nums(b,sizeof b,km*uk);snprintf(v,sizeof v,"%s %s",b,un);entry(y0+LROW*3,15,257,"DISTANCE",v);snprintf(v,sizeof v,"%.2f",km/40075.f);entry(y0+LROW*4,16,256,"LAPS AROUND THE EARTH",v);
   {int m=-1;for(int j=0;j<nl;j++)if(m<0||G->l[j].n>G->l[m].n)m=j;if(m>=0)snprintf(v,sizeof v,"%s AND %s  X%d",G->s[G->l[m].a].c,G->s[G->l[m].b].c,G->l[m].n);else v[0]=0;entry(y0+LROW*5,19,253,"USUAL ROUTE",v);}
   turner(0,2);BD=2;}
+
+/* ---------- your favourite plane ---------- */
+#define FAV_FRESH 600u      // a look this recent counts as now
+#define FAV_LOST (20*3600u) // out of touch this long and the flight it was on is over, one way or another
+#define FAV_WATCH 1200u     // looks come every two to five minutes. A gap longer than this means nobody was watching
+int pw_airport_near(float lat,float lon,char iata[4],float max_km){const float R=PI/180;int best=-1;float bk=max_km,c=cosf(lat*R);iata[0]=0;
+  for(int i=0;i<PW_PORTS;i++){float dy=(PORT[i].la/180.f-lat)*111.2f;if(fabsf(dy)>bk)continue;float dx=PORT[i].lo/180.f-lon;if(dx>180)dx-=360;if(dx<-180)dx+=360;dx*=111.2f*c;float k=sqrtf(dx*dx+dy*dy);if(k<=bk){bk=k;best=i;}}
+  if(best<0)return 0;int id=PORT[best].id;iata[0]=(char)(65+id/676);iata[1]=(char)(65+id/26%26);iata[2]=(char)(65+id%26);iata[3]=0;return 1;}
+void pw_fav_set(PwFav*v,const char*reg){char r[10];int n=0;for(;reg&&*reg&&n<9;reg++){char c=*reg;if(c>='a'&&c<='z')c=(char)(c-32);if((c>='A'&&c<='Z')||(c>='0'&&c<='9')||(c=='-'&&n))r[n++]=c;}r[n]=0;
+  if(strncmp(v->reg,r,sizeof v->reg)){memset(v,0,sizeof*v);memcpy(v->reg,r,(size_t)n+1);}}
+static int fav_plain(const char*a,const char*b){for(;;){while(*a=='-')a++;while(*b=='-')b++;if(*a!=*b)return 0;if(!*a)return 1;a++;b++;}} // the same letters, dashes aside: CGSAM is C-GSAM flying under its own name
+int pw_fav_look(PwFav*v,const PwFlight*o,int air,float lat,float lon,uint32_t now){
+  if(!v->reg[0])return PW_FAV_SAME;int known=v->seen!=0,lost=known&&now-v->seen>FAV_LOST,ev=PW_FAV_SAME;
+  int watching=v->looked&&now-v->looked<=FAV_WATCH;v->looked=now; // if nobody has looked for a while, whatever it did in between is old news: note it, don't announce it
+  if(!o){ // not on the list. If it went quiet low and close to an airport, it landed where nobody was listening
+    if(!known||!v->air||lost||now-v->seen<=300||v->alt_ft>=10000||!v->near[0])return PW_FAV_SAME;
+    v->air=0;v->since=v->seen;v->alt_ft=v->kts=0;v->from[0]=v->to[0]=0;return watching?PW_FAV_DOWN:PW_FAV_SAME;}
+  air=air!=0;
+  if(known&&v->air!=air){if(watching&&(air||!lost)){ev=air?PW_FAV_UP:PW_FAV_DOWN;v->since=now;}else v->since=0;} // leaving counts however long it sat there. Otherwise it changed while nobody was looking, so nobody knows when
+  else if(known&&v->air&&lost)v->since=0;                  // days out of touch in the air: it landed somewhere in between
+  if(o->type[0])snprintf(v->type,sizeof v->type,"%s",o->type);
+  if(!air||strcmp(v->callsign,o->callsign))v->from[0]=v->to[0]=0;snprintf(v->callsign,sizeof v->callsign,"%s",o->callsign);
+  v->lat=lat;v->lon=lon;v->alt_ft=air?o->alt_ft:0;v->kts=o->kts;v->air=(uint8_t)air;v->seen=now;
+  if(!air)pw_airport_near(lat,lon,v->near,8);else if(v->alt_ft<10000)pw_airport_near(lat,lon,v->near,40);else v->near[0]=0;
+  return ev;}
+int pw_fav_wait(const PwFav*v,uint32_t now){return !v->reg[0]?0:v->seen&&v->air&&now-v->seen<=FAV_LOST?120:300;}
+static void fav_ago(char*o,int n,uint32_t s,int caps){unsigned m=(unsigned)(s/60),h=m/60,d=m/1440;if(d>999)d=999;
+  if(m<60)snprintf(o,(size_t)n,caps?"%u MIN AGO":"%u min ago",m);else if(h<48)snprintf(o,(size_t)n,caps?(h==1?"%u HOUR AGO":"%u HOURS AGO"):(h==1?"%u hour ago":"%u hours ago"),h);else snprintf(o,(size_t)n,caps?"%u DAYS AGO":"%u days ago",d);}
+static void fav_clock(char*o,uint32_t t,long off){long l=((long)(t%86400)+off%86400+86400)%86400;snprintf(o,8,"%02d:%02d",(int)(l/3600),(int)(l/60%60));}
+void pw_fav_rows(const PwFav*v,uint32_t now,long utc_off,int pilot,char rows[6][16]){
+  char(*r)[16]=rows;for(int i=0;i<6;i++)r[i][0]=0;if(!v->reg[0]){strcpy(r[0],"NO FAVE");return;}
+  {int n=0,tight=strlen(v->reg)>7;for(const char*p=v->reg;*p&&n<7;p++)if(!(tight&&*p=='-'))r[0][n++]=*p;r[0][n]=0;} // long tails lose the dash to fit the big letters
+  uint32_t age=v->seen?now-v->seen:0,ev=v->since?now-v->since:0;int fresh=v->seen&&age<FAV_FRESH,flying=v->seen&&v->air&&age<=FAV_LOST,down=!v->air&&v->since&&ev<12*3600;
+  strcpy(r[1],v->since&&ev<900?v->air?"JUST TOOK OFF":"JUST LANDED":"MY FAVOURITE");
+  if(flying&&v->callsign[0]&&!fav_plain(v->callsign,v->reg)){int sp=14-(int)strlen(v->callsign)-(int)strlen(v->type);snprintf(r[2],15,"%s%*s%s",v->callsign,sp<1?1:sp,"",v->type);}
+  else if(v->type[0])snprintf(r[2],15,"%s",pw_type_name(v->type));
+  if(!v->seen){strcpy(r[3],"NOT SEEN YET");return;}
+  if(flying){strcpy(r[3],"IN THE AIR");unsigned m=(unsigned)(age/60);
+    if(!fresh)snprintf(r[4],14,m<100?"NO SIGNAL %uM":"NO SIGNAL %uH",m<100?m:m/60);
+    else if(pilot&&v->alt_ft>=18000)snprintf(r[4],14,"FL%03d   %3dKT",(int)((v->alt_ft+50)/100),(int)v->kts);else snprintf(r[4],14,"%5dFT %3dKT",(int)v->alt_ft,(int)v->kts);
+    if(v->from[0]&&v->to[0])snprintf(r[5],13,"%s>%s",v->from,v->to);else if(v->near[0])snprintf(r[5],13,"NEAR %s",v->near);return;}
+  if(!v->air&&(fresh||down)){strcpy(r[3],"ON THE GROUND");if(v->near[0])snprintf(r[4],14,"AT %s",v->near);if(down){char h[8];fav_clock(h,v->since,utc_off);snprintf(r[5],13,"LANDED %s",h);}return;}
+  strcpy(r[3],"LAST SEEN");if(v->near[0])snprintf(r[4],14,v->air?"NEAR %s":"AT %s",v->near);else strcpy(r[4],v->air?"IN THE AIR":"ON THE GROUND");fav_ago(r[5],13,age,1);}
+void pw_fav_say(const PwFav*v,uint32_t now,long utc_off,char*out,int n){if(n<1)return;out[0]=0;if(!v->reg[0])return;size_t N=(size_t)n;char a[24],h[8],at[12]="";
+  if(!v->seen){snprintf(out,N,"Haven't seen %s yet. It looks every few minutes.",v->reg);return;}
+  uint32_t age=now-v->seen,ev=v->since?now-v->since:0;int fresh=age<FAV_FRESH;fav_ago(a,sizeof a,age,0);
+  if(v->air&&age<=FAV_LOST){
+    if(!fresh)snprintf(out,N,"%s was in the air %s. No signal since.",v->reg,a);
+    else if(v->from[0]&&v->to[0])snprintf(out,N,"%s is in the air at %d ft, %s to %s.",v->reg,(int)v->alt_ft,v->from,v->to);
+    else if(v->near[0])snprintf(out,N,"%s is in the air at %d ft, near %s.",v->reg,(int)v->alt_ft,v->near);
+    else snprintf(out,N,"%s is in the air at %d ft.",v->reg,(int)v->alt_ft);return;}
+  if(v->near[0])snprintf(at,sizeof at,v->air?" near %s":" at %s",v->near);
+  if(!v->air&&v->since&&ev<12*3600){fav_clock(h,v->since,utc_off);snprintf(out,N,"%s landed%s at %s.",v->reg,at,h);}
+  else if(!v->air&&fresh)snprintf(out,N,"%s is on the ground%s.",v->reg,at);
+  else snprintf(out,N,"%s was last seen %s, %s%s.",v->reg,a,v->air?"in the air":"on the ground",at);}

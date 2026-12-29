@@ -27,6 +27,7 @@ struct Settings {
   char  trackWho[15] = "", trackFlight[10] = "", trackWhen[20] = "";   // someone else's flight: name, flight or tail number, and when it leaves (optional)
   int   nudge = 0;               // slides the picture sideways a few pixels, for panels that sit off centre. New settings go below this line, never above
   int   shade = 0;               // the shade's colour: 0 light grey, 1 ivory, 2 ash grey, 3 charcoal
+  char  fav[10] = "";            // your favourite plane's tail number
 };
 extern Settings cfg;
 
@@ -42,6 +43,7 @@ extern Sky sky; extern Today today;
 extern SemaphoreHandle_t lock;
 struct Airport { bool asked = false, ok = false; char id[5] = "", name[20] = "", raw[160] = "", cat[5] = "", vis[8] = "", sky[4] = "", what[14] = ""; int dir = 0, kts = 0, gust = 0, base = 0, tempC = 0; bool swings = false, tempOk = false; float km = 0; uint32_t at = 0; };
 extern Airport metar;
+extern PwFav fav; extern volatile bool wantFav;   // your favourite plane: what was last known about it, and a nudge to go and look now
 extern volatile bool wantTrip, wantTrack, wantMetar, wantLook; extern volatile int tripFound;   // 0 not asked, 1 looking, 2 found, 3 no such flight
 extern volatile bool wantLocate, wantFetch, wantForgetWifi, wantSleep, wantWake;
 extern volatile int wantMode;
@@ -61,6 +63,10 @@ inline void saveSettings() { Preferences p; p.begin("pw", false); p.putBytes("cf
 #define PW_CFG_FIRST (offsetof(Settings, nudge))   // the size before any settings were added at the end
 inline void loadSettings() { Preferences p; p.begin("pw", true); size_t n = p.getBytesLength("cfg3"); if (n >= PW_CFG_FIRST && n <= sizeof cfg) { p.getBytes("cfg3", &cfg, n); if (n == PW_CFG_FIRST) cfg.touchFlip = !cfg.touchFlip; }   // touch used to be read the other way round
   p.end(); cfg.nudge = constrain(cfg.nudge, -16, 16); cfg.shade = constrain(cfg.shade, 0, 3); }
+
+// Where your favourite plane was last seen is kept apart from the settings: it changes every few minutes while it's flying, and it should outlive a restart.
+inline void saveFav() { Preferences p; p.begin("pw", false); p.putBytes("fav", &fav, sizeof fav); p.end(); }
+inline void loadFav() { Preferences p; p.begin("pw", true); if (p.getBytesLength("fav") == sizeof fav) p.getBytes("fav", &fav, sizeof fav); p.end(); fav.reg[9] = fav.type[5] = fav.callsign[9] = fav.near[3] = fav.from[3] = fav.to[3] = 0; pw_fav_set(&fav, cfg.fav); strlcpy(cfg.fav, fav.reg, sizeof cfg.fav); }   // a different tail in the settings wins, and starts it blank
 
 // days since 1970 from a calendar date, and back
 inline long daysFrom(int y, int m, int d) { y -= m <= 2; long e = (y >= 0 ? y : y - 399) / 400; unsigned yo = (unsigned)(y - e * 400), dy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1, de = yo * 365 + yo / 4 - yo / 100 + dy; return e * 146097L + (long)de - 719468L; }

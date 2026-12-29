@@ -14,6 +14,8 @@ static void simClock(long t) { timeval v = {t, 0}; settimeofday(&v, nullptr); }
 static void simConfigTime(long, int, const char *, const char *) { if (time(nullptr) < 1790000000) simClock(1798050600); }   // 23 Dec 2026, 13:30 in Toronto
 static volatile int simCase = 0; static int simGets = 0; static int simGet(const char *url, String &out);
 #define TRACK_HURRY 15
+#define FAV_HURRY 20
+#define FAV_HOLD 12000
 #define EMERG_HURRY 4
 static volatile int simTrk = 0;
 #define BB_SPI_LCD SimLCD
