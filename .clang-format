@@ -1,0 +1,10 @@
+# Layout for firmware/PlaneWindow. Files made by a script (pw_*.h and page.h) are left as they come.
+BasedOnStyle: LLVM
+ColumnLimit: 110
+SortIncludes: Never
+InsertBraces: true
+SeparateDefinitionBlocks: Always
+AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: None
+AllowShortLambdasOnASingleLine: Inline
+AllowShortCaseLabelsOnASingleLine: false
