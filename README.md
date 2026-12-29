@@ -27,7 +27,7 @@ An airplane window for your desk. It finds the real planes flying over you, pain
 | **Your phone** | A web app you add to your Home Screen | [planewindow.app/live](https://planewindow.app/live/) |
 | **The demo** | The same drawing code, with sample planes | [planewindow.app](https://planewindow.app) |
 
-Fair warning: nobody has run the firmware on a real screen yet. It passes its checks in Espressif's emulator. The first real one arrives in January 2027.
+Fair warning: only one of these has been built so far. It runs on a real screen in the printed case, but you'd be an early one, so expect a rough edge or two.
 
 ## What's in here
 
