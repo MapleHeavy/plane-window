@@ -16,6 +16,7 @@ An airplane window for your desk. It finds the real planes flying over you, pain
 - Maps your flights and counts airports, airlines and laps around the Earth
 - Counts down to your next flight, follows it live, and writes it in the logbook when it lands
 - Tracks someone else's flight and says about when they'll land
+- Keeps tabs on your favourite plane wherever it is, and speaks up when it takes off, lands or flies over you
 - Airport weather, emergency codes, the real moon, lightning, and Santa on Christmas Eve
 
 ## Three ways to run it
@@ -49,7 +50,7 @@ web                    the demo and the phone app
   make_site.py         the front page
   build.sh             rebuilds all of the above into public
 case                   scripts for the window styles and the metal body
-tests                  checks for the logbook, the pass-through, the paint, the plane types and the window shape
+tests                  checks for the logbook, the pass-through, the paint, the plane types, the window shape and your favourite plane
 public                 the website, ready to serve, with the print files and built firmware
 worker/index.js        passes the phone app's questions to the flight and weather services
 wrangler.jsonc         Cloudflare settings
@@ -64,7 +65,7 @@ build.sh               compiles the firmware with arduino-cli
 
 **Case:** the STL and STEP files are in `public/print`, ready to use. `case/windows.py` makes the slim, bolted, retro and exit row windows, and a new style only needs a new outline. `case/metal_body.py` makes the metal body. The printed body, classic window, back cover and stand only exist as STL files.
 
-**Tests:** `node tests/book.test.js` and `node --experimental-default-type=module tests/worker.test.mjs`. Wrong plane types: the same line as the window shape, with `tests/type.test.c`. The window shape: `python3 -m ziglang cc -Wno-trigraphs -Ifirmware/PlaneWindow tests/window.test.c -lm -o window && ./window`.
+**Tests:** `node tests/book.test.js` and `node --experimental-default-type=module tests/worker.test.mjs`. Wrong plane types and your favourite plane: the same line as the window shape, with `tests/type.test.c` or `tests/fav.test.c`. The window shape: `python3 -m ziglang cc -Wno-trigraphs -Ifirmware/PlaneWindow tests/window.test.c -lm -o window && ./window`.
 
 ## Your data
 
