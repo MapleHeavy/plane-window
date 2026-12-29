@@ -44,7 +44,7 @@ static void push(const uint16_t *src, int y0, int rows) {   // src starts at the
     lcd.pushPixels(strip, n, DRAW_TO_LCD);
   }
 }
-static void pushBoard() { for (int y = PW_SKY; y < PW_H; y += 139) push(fb, y, min(139, PW_H - y)); }
+static void pushBoard(bool all) { int y, end; pw_dirty_rows(&y, &end); if (all) { y = PW_SKY; end = PW_H; } for (; y < end; y += 139) push(fb, y, min(139, end - y)); }
 static void light(int v) { static int now = -1; if (v != now) { now = v; lcd.setBrightness(v); } }
 
 // ---- boards that aren't a plane ------------------------------------------------------------------
@@ -292,8 +292,8 @@ draw:
   light(hour >= 7 && hour < 20 ? cfg.bright : cfg.nightBright);
   // draw a frame and send only what changed
   static bool shaded = false; shadeStep(now); if (shadePos > 0) shaded = true;
-  pw_tick(now); int d = pw_dirty(); if (shaded) d = 2; { static int nudged = 0; if (nudged != cfg.nudge) { nudged = cfg.nudge; lcd.fillScreen(0); d = 2; } } if (shadePos <= 0) shaded = false; push(skyFast ? skyFast : fb, 0, PW_SKY);
-  if (d == 2 || (d == 1 && now - boardAt > 180)) { boardAt = now; pushBoard(); }
+  pw_tick(now); int d = pw_dirty(); bool all = shaded; if (shaded) d = 2; { static int nudged = 0; if (nudged != cfg.nudge) { nudged = cfg.nudge; lcd.fillScreen(0); d = 2; all = true; } } if (shadePos <= 0) shaded = false; push(skyFast ? skyFast : fb, 0, PW_SKY);
+  if (d == 2 || (d == 1 && now - boardAt > 180)) { boardAt = now; pushBoard(all); }
   frames++; if (now - fpsAt >= 10000) { Serial.printf("[draw] %.1f frames a second\n", frames * 1000.f / (now - fpsAt)); frames = 0; fpsAt = now; }
   uint32_t took = millis() - now; if (took < 38) delay(38 - took); else delay(1);
 }

@@ -89,6 +89,7 @@ uint32_t pw_airport_utc(const char *iata, uint32_t local); // the clock on the w
 const char *pw_airline_name(const char *flight);           // "AC615" or "ACA615" to "AIR CANADA", empty if unknown
 void pw_flat(int on);                       // no window shape: the phone turned sideways rounds the corners itself
 int  pw_dirty(void);                        // since last call: 0 only the sky moved, 1 rim glow, 2 flaps
+void pw_dirty_rows(int *y0, int *y1);       // the board rows that changed since this was last called: y0 up to but not including y1
 int  pw_airline(const char *iata, char *icao4); // "AC" to "ACA"
 int  pw_size(const char *type);             // length times span, to rank the biggest plane
 const char *pw_type_name(const char *type);

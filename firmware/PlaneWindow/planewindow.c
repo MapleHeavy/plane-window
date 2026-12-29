@@ -1,5 +1,5 @@
 #if defined(__XTENSA__)
-#pragma GCC optimize("O3")
+#pragma GCC optimize("O3","finite-math-only","no-signed-zeros","no-math-errno") // or every fminf, fmaxf and sqrtf is a library call
 #endif
 #include "planewindow.h"
 #if PW_K>1
@@ -370,25 +370,30 @@ static uint32_t skin(int p,float u,float v,int*lit){
 #define TFS (54*PW_TEXK)
 typedef struct{uint16_t fus[2][TFW*TFH],fin[TS*TS],wng[3][TS*TS],eng[TS];}Tex;
 _Static_assert(sizeof(Tex)*2<=PW_TEX_BYTES,"PW_TEX_BYTES too small");
-static Tex*TX,*TB;static int bakerow;
+static Tex*TX,*TB;static int bakerow,bakeend;
+static void serial(void(*fn)(int)){fn(0);fn(1);}
+static void(*RUN)(void(*fn)(int))=serial;
+void pw_cores(void(*run)(void(*fn)(int))){RUN=run?run:serial;}
+// Work for both cores is dealt out a few rows at a time, so whichever is free takes the next lot and neither sits waiting.
+static int DEAL;
+#define TAKE(p,n) __atomic_fetch_add(p,n,__ATOMIC_RELAXED)
 #define WINKEY 0x2187
 static uint16_t texel(int p,float u,float v){int lit=0;uint32_t c=skin(p,u,v,&lit);uint16_t q=pack(c>>16,c>>8&255,c&255);return lit?WINKEY:q==WINKEY?q^1:q;}
 #define BAKEROWS (TFH*2+TS*4+1)
-static void bake(int rows){ // fills the spare texture set a few rows at a time
-  titled();
-  for(;rows-->0&&bakerow<BAKEROWS;bakerow++){int k=bakerow;
+static void bake_rows(int core){(void)core;
+  for(int k;(k=TAKE(&bakerow,1))<bakeend;){
     if(k<TFH*2){int side=k/TFH,y=k%TFH;for(int x=0;x<TFW;x++)TB->fus[side][y*TFW+x]=texel(side?FUSB:FUS,(x+.5f)/TFW,(y+.5f)/(float)TFS-1.02f);}
     else if((k-=TFH*2)<TS)for(int x=0;x<TS;x++)TB->fin[k*TS+x]=texel(FIN,(x+.5f)/TS,(k+.5f)/TS*1.05f-.05f);
     else if((k-=TS)<TS*3)for(int x=0;x<TS;x++)TB->wng[k/TS][(k%TS)*TS+x]=texel(WNG,(x+.5f)/TS,(k%TS+.5f)/TS+(k/TS)*2);
     else for(int x=0;x<TS;x++)TB->eng[x]=texel(ENG,(x+.5f)/TS,0);}}
+static int freight(void);
+static void bake(int rows){ // fills the spare texture set a few rows at a time
+  titled();freight();bakeend=bakerow+rows<BAKEROWS?bakerow+rows:BAKEROWS;RUN(bake_rows);bakerow=bakeend;} // freight remembers its answer, so ask before the cores split up
 
 /* ---------- raster at 2x, then averaged down for clean edges ---------- */
 typedef struct{float x,y,z,s,u,v;}Pt;static Pt P[MV+16];static uint32_t LIT;
 typedef struct{int x0,x1,y0,y1,lo,hi;uint16_t*sc;int16_t*sz;}Band; // one strip of rows, lo to hi, with its own small buffers
 static uint8_t*STR[2];static int16_t TY[MT][2];
-static void serial(void(*fn)(int)){fn(0);fn(1);}
-static void(*RUN)(void(*fn)(int))=serial;
-void pw_cores(void(*run)(void(*fn)(int))){RUN=run?run:serial;}
 static void rast(const Pt*a,const Pt*b,const Pt*c,int part,Band*B){
   float ar=(b->x-a->x)*(c->y-a->y)-(b->y-a->y)*(c->x-a->x);if(fabsf(ar)<.02f)return;
   float fy0=fminf(a->y,fminf(b->y,c->y)),fy1=fmaxf(a->y,fmaxf(b->y,c->y)),fx0=fminf(a->x,fminf(b->x,c->x)),fx1=fmaxf(a->x,fmaxf(b->x,c->x));
@@ -439,7 +444,7 @@ static void growcloud(void){for(int k=0;k<3;k++)for(int y=0;y<U(64);y++)for(int 
 #define CLD CL
 #endif
 static void blend(uint16_t*p,uint32_t c,int a){int r=*p>>11<<3,g=(*p>>5&63)<<2,b=(*p&31)<<3;r+=(((int)(c>>16)-r)*a)>>8;g+=(((int)(c>>8&255)-g)*a)>>8;b+=(((int)(c&255)-b)*a)>>8;*p=pack(r,g,b);}
-static void cloud(int k,float fx,int y0,int op,int lo,int hi){int x0=(int)floorf(U(fx));for(int y=0;y<U(64);y++){int Y=U(y0)+y;if(Y<lo||Y>=hi)continue;for(int x=0;x<U(160);x++){int X=x0+x;if(X<0||X>=PW_W)continue;int a=CLD[k][y*U(160)+x];if(!a)continue;a=a*op>>8;if(a>3)blend(FB+Y*PW_W+X,CLOUD,a);}}}
+static void cloud(int k,float fx,int y0,int op,int lo,int hi){int x0=(int)floorf(U(fx));for(int y=0;y<U(64);y++){int Y=U(y0)+y;if(Y<lo||Y>=hi)continue;for(int x=x0<0?-x0:0;x<U(160)&&x0+x<PW_W;x++){int a=CLD[k][y*U(160)+x]*op>>8;if(a>3)blend(FB+Y*PW_W+x0+x,CLOUD,a);}}}
 static void glow(float x,float y,float r,uint32_t c,float k){r*=PW_K;for(int j=(int)(y-r);j<=y+r;j++)for(int i=(int)(x-r);i<=x+r;i++){if(i<0||j<0||i>=PW_W||j>=PW_SKY)continue;float d=1-((i-x)*(i-x)+(j-y)*(j-y))/(r*r);if(d>0)blend(FB+j*PW_W+i,c,(int)(d*d*k*255));}}
 
 /* ---------- the moon: the real one, at its real phase, about where it is in the sky ---------- */
@@ -531,7 +536,8 @@ static void mkrim(void){nrim=0;if(FLAT){memset(inset,0,sizeof inset);return;}
 static void rimback(void){for(int y=PW_SKY;y<PW_H;y++){uint16_t*p=FC+y*PW_W;for(int x=0;x<inset[y];x++)p[x]=p[PW_W-1-x]=0;}
   for(int i=0;i<nrim;i++)if(RM[i].y>=PW_SKY){RM[i].bg=FC[RM[i].y*PW_W+RM[i].x];RM[i].lh|=1;}}
 static uint32_t FLC=0xffc21a,ALC;
-static int BD; // 0 board unchanged, 1 rim glow moved, 2 flaps moved
+static int BD,BY0=PW_H,BY1; // 0 board unchanged, 1 rim glow moved, 2 flaps moved, and the rows it happened in
+static void moved(int what,int y0,int y1){if(what>BD)BD=what;if(y0<BY0)BY0=y0;if(y1>BY1)BY1=y1;}
 static uint32_t RB[64];
 static void drawrim(uint32_t now,int on,float target,int flown,float alert,int rb){
   if(!RB[1])for(int i=0;i<64;i++){float a=i*2*PI/64;RB[i]=(uint32_t)(140+115*sinf(a))<<16|(uint32_t)(140+115*sinf(a+2.09f))<<8|(uint32_t)(140+115*sinf(a+4.19f));}
@@ -544,7 +550,7 @@ static void drawrim(uint32_t now,int on,float target,int flown,float alert,int r
   int itx=(int)tx,ity=(int)ty,ik=(int)(k*256),fl=flown?(int)((.72f+.28f*sinf(now*.0035f))*256):0,al=alert>0;
   for(int i=0;i<nrim;i++){Rim*q=RM+i;int line=q->lh&254,washot=q->lh&1;int dx=q->x-itx,dy=q->y-ity,d2=dx*dx+dy*dy,near=ik>2&&d2<9000*PW_K*PW_K,hot=(near||fl||al||rb)?1:0,sky=q->y<PW_SKY;
     if(!sky&&!hot&&!washot)continue;if(hot!=washot)q->lh=(uint8_t)(line|(hot?1:0));if(sky&&!hot&&!line&&q->cov==255)continue;
-    uint16_t*p=(sky?FB:FC)+q->y*PW_W+q->x;if(!sky){*p=q->bg;if(!BD)BD=1;}
+    uint16_t*p=(sky?FB:FC)+q->y*PW_W+q->x;if(!sky){*p=q->bg;moved(1,q->y,q->y+1);}
     if(line)blend(p,0xffffff,line*46>>8);
     if(near){int g=256-d2*256/(9000*PW_K*PW_K);g=g*g*346>>16;if(g>256)g=256;blend(p,0xffb800,(g*ik>>8)*(190+(line>>2))>>8);}
     if(fl)blend(p,FLC,(60+(line*154>>8))*fl>>8);
@@ -600,11 +606,12 @@ void pw_list(const PwFlight*l,int n){listed=n>PW_LIST_ROWS?PW_LIST_ROWS:n;if(!li
   for(int i=0;i<n&&i<PW_LIST_ROWS;i++){int y=PW_LIST_TOP+i*PW_LIST_H;const PwFlight*f=l+i;int s=f->callsign[0]&&f->flew[0]?1:0;
     tiny(U(26),y+U(2),f->callsign,f->emerg?0xff3b30:f->fav?0xff5fa2:s?0xffc21a:f->rare?0xff6b5e:0x00e676);snprintf(b,sizeof b,"%.1fKM",(double)f->dist_km);tiny(PW_W-U(26)-(int)strlen(b)*PW_TNY_W,y+U(2),b,0x4fc3f7);
     snprintf(b,sizeof b,"%dFT",f->alt_ft);tiny(U(26),y+U(21),b,0x66bb6a);tiny(U(116),y+U(21),f->type,0x8b9299);snprintf(b,sizeof b,"%dKT",f->kts);tiny(PW_W-U(26)-(int)strlen(b)*PW_TNY_W,y+U(21),b,0xffb74d);}
-  BD=2;}
+  moved(2,PW_SKY,PW_H);}
 int pw_list_hit(int y){int k=(y-PW_LIST_TOP)/PW_LIST_H;return y>=PW_LIST_TOP&&k<listed?k:-1;}
-void pw_list_close(void){if(!listed)return;listed=0;backdrop();rimback();for(int i=0;i<nc;i++)C[i].dirty=1;BD=2;}
-void pw_flat(int on){if(FLAT==on)return;FLAT=on;listed=0;backdrop();mkrim();for(int i=0;i<nc;i++)C[i].dirty=1;BD=2;}
+void pw_list_close(void){if(!listed)return;listed=0;backdrop();rimback();for(int i=0;i<nc;i++)C[i].dirty=1;moved(2,PW_SKY,PW_H);}
+void pw_flat(int on){if(FLAT==on)return;FLAT=on;listed=0;backdrop();mkrim();for(int i=0;i<nc;i++)C[i].dirty=1;moved(2,PW_SKY,PW_H);}
 int pw_dirty(void){int d=BD;BD=0;return d;}
+void pw_dirty_rows(int*y0,int*y1){*y0=BY0<PW_SKY?PW_SKY:BY0;*y1=BY1;BY0=PW_H;BY1=0;}
 int pw_airline(const char*iata,char*out){for(unsigned i=0;i<sizeof LV/sizeof*LV;i++)if(!strncmp(iata,LV[i].iata,2)){memcpy(out,LV[i].icao,4);return 1;}
   for(unsigned i=0;i<sizeof LV2/sizeof*LV2;i++)if(LV2[i].iata[0]&&!strncmp(iata,LV2[i].iata,2)){memcpy(out,LV2[i].icao,4);return 1;}return 0;}
 // The public plane lists look a type up by tail number. Canada hands tail numbers on, and the lists can keep the old plane's type for years,
@@ -637,7 +644,7 @@ void pw_init(uint16_t*fb,uint16_t*sky,void*work,void*sa,void*sb){FC=fb;FB=sky?sk
   {uint8_t*p=(uint8_t*)work+PW_TEX_BYTES+2*PW_STRIP_BYTES;V=(Vtx*)(void*)p;p+=sizeof(Vtx)*MV;RM=(Rim*)(void*)p;p+=sizeof(Rim)*MAXRIM;CL=(uint8_t(*)[64*160])(void*)p;}mkcloud();growcloud();nc=0;
   backdrop();
   for(int r=0;r<ROWS;r++){int n=RN[r],w=r?PW_SML_W:PW_BIG_W,gp=r?U(2):U(3),x0=(PW_W-(n*w+(n-1)*gp))/2;for(int i=0;i<n;i++)C[nc++]=(Cell){(int16_t)(x0+i*(w+gp)),(int16_t)RYK(r),!r,(uint8_t)r,0,0,0,1,0};}
-  for(int k=0;k<2;k++)for(int i=0;i<PW_SSW*PW_STRIP;i++)((int16_t*)(void*)(STR[k]+PW_SSW*PW_STRIP*2))[i]=-32768;skyH=-9;mkrim();}
+  for(int k=0;k<2;k++)for(int i=0;i<PW_SSW*PW_STRIP;i++)((int16_t*)(void*)(STR[k]+PW_SSW*PW_STRIP*2))[i]=-32768;skyH=-9;mkrim();moved(2,PW_SKY,PW_H);}
 void pw_hour(float h){HOUR=clampf(h,0,23.99f);}
 static void swap(const PwFlight*f){if(gone){gone=0;have=0;}F=*f;nL=livery(&F);nS=shape(&F);nd=F.heading>=180?1:-1;pend=1;bakerow=0;zoomt=0;tsw=T0;}
 void pw_page(const char*const*rows,const PwFlight*plane){mode=1;hold=0;RIMC=0;if(plane)swap(plane);else if(have&&!gone){gone=1;tsw=T0;pend=0;}
@@ -648,10 +655,9 @@ void pw_show(const PwFlight*f){mode=0;swap(f);text(T0,1);}
 void pw_update(const PwFlight*f){if(mode)return;int nw=strcmp(F.from,f->from)||strcmp(F.to,f->to);int em=F.emerg!=f->emerg;F=*f;text(T0,em);if(nw&&!hold)route(T0);}
 void pw_zoom(void){zoomt=zoomt>.5f?0:1;}
 void pw_drag(float dx){yawd+=dx*.012f*(dirn>0?1:-1);tdrag=T0;}
-static Pt BL[60][3];static int nbl,splity,ymin,ymax;
-static void plane_band(int k){int end=k?PW_SSH:splity;
-  for(int lo=k?splity:0;lo<end;lo+=PW_STRIP){int hi=lo+PW_STRIP<end?lo+PW_STRIP:end;Band B={PW_SSW,-1,PW_SSH,-1,lo,hi,(uint16_t*)(void*)STR[k],(int16_t*)(void*)(STR[k]+PW_SSW*PW_STRIP*2)};
-    if(lo>ymax||hi<ymin)continue;
+static Pt BL[60][3];static int nbl,ymin,ymax;
+static void plane_band(int k){
+  for(int lo;(lo=TAKE(&DEAL,PW_STRIP))<ymax;){int hi=lo+PW_STRIP<PW_SSH?lo+PW_STRIP:PW_SSH;Band B={PW_SSW,-1,PW_SSH,-1,lo,hi,(uint16_t*)(void*)STR[k],(int16_t*)(void*)(STR[k]+PW_SSW*PW_STRIP*2)};
     for(int i=0;i<nt;i++)if(TY[i][1]>=lo&&TY[i][0]<hi)rast(P+TR[i][0],P+TR[i][1],P+TR[i][2],TP[i],&B);
     for(int i=0;i<nbl;i++)rast(BL[i],BL[i]+1,BL[i]+2,PRP,&B);
     if(B.x1>=B.x0&&B.y1>=B.y0)for(int y=B.y0/2;y<=B.y1/2;y++){int x0=B.x0/2,x1=B.x1/2;uint32_t*z0=(uint32_t*)(void*)(B.sz+(y*2-lo)*PW_SSW),*z1=z0+PW_SSW/2;const uint16_t*c0=B.sc+(y*2-lo)*PW_SSW,*c1=c0+PW_SSW;uint16_t*d=FB+y*PW_W;
@@ -662,16 +668,18 @@ static void plane_band(int k){int end=k?PW_SSH:splity;
         int n=0,r=0,g=0,bl=0;uint16_t zz[4]={(uint16_t)a,(uint16_t)(a>>16),(uint16_t)b,(uint16_t)(b>>16)},cc[4]={p[0],p[1],q[0],q[1]};
         for(int i=0;i<4;i++)if(zz[i]!=0x8000){n++;r+=cc[i]>>11<<3;g+=(cc[i]>>5&63)<<2;bl+=(cc[i]&31)<<3;}
         blend(d+x,(uint32_t)(r/n)<<16|(uint32_t)(g/n)<<8|(uint32_t)(bl/n),n*64);}}}}
-static void sky_band(int k){uint32_t now=T0;int y0=k?PW_SKY/2:0,y1=k?PW_SKY:PW_SKY/2;
+static void sky_band(int core){(void)core;uint32_t now=T0;for(int y0,y1;(y0=TAKE(&DEAL,U(26)))<PW_SKY;){y1=y0+U(26)<PW_SKY?y0+U(26):PW_SKY;
   for(int y=y0;y<y1;y++){uint32_t*r=(uint32_t*)(void*)(FB+y*PW_W),q[2];memcpy(q,skyrow[y],8);for(int x=0;x<PW_W/2;x+=2){r[x]=q[0];r[x+1]=q[1];}}
-  if(NIGHT>.3f){uint32_t s=99;for(int i=0;i<46;i++){s=s*1103515245u+12345u;int x=U((int)((s>>16)%272));s=s*1103515245u+12345u;int y=U((int)((s>>16)%(150+PW_TALL)));float tw=.55f+.45f*sinf(now*.0012f+i*1.7f);for(int j=0;j<(PW_K+1)/2;j++)for(int q=0;q<(PW_K+1)/2;q++)if(y+j>=y0&&y+j<y1)blend(FB+(y+j)*PW_W+x+q,0xffffff,(int)(tw*(NIGHT-.3f)*330*(i%5?.6f:1))&255);}}
+  if(NIGHT>.3f){uint32_t s=99;for(int i=0;i<46;i++){s=s*1103515245u+12345u;int x=U((int)((s>>16)%272));s=s*1103515245u+12345u;int y=U((int)((s>>16)%(150+PW_TALL)));if(y+PW_K<y0||y>=y1)continue;float tw=.55f+.45f*sinf(now*.0012f+i*1.7f);for(int j=0;j<(PW_K+1)/2;j++)for(int q=0;q<(PW_K+1)/2;q++)if(y+j>=y0&&y+j<y1)blend(FB+(y+j)*PW_W+x+q,0xffffff,(int)(tw*(NIGHT-.3f)*330*(i%5?.6f:1))&255);}}
   moon(y0,y1);float s=now*.001f;int op=(int)(mixf(225,120,NIGHT));
   for(int i=0;i<3;i++){float sp=9+i*3,w=272+170;float x=fmodf(s*sp+i*150,w);cloud(i,dirn>0?x-165:272-x,8+i*34+PW_TALL/3,op*(5+i)/9,y0,y1);}
   if(wx)for(int i=0;i<5;i++){float w=272+170;float x=fmodf(s*(6+i*2)+i*97+40,w);cloud((i+1)%3,dirn>0?x-165:272-x,-14+(i*47)%(120+PW_TALL),wx==PW_FOG?150:wx==PW_STORM?150:190,y0,y1);}
-  if(bolton)bolt(y0,y1);}
+  if(bolton)bolt(y0,y1);}}
+static uint32_t VC;static int VA;
+static void veil(int k){for(int i=k?PW_W*PW_SKY/2:0,n=k?PW_W*PW_SKY:PW_W*PW_SKY/2;i<n;i++)blend(FB+i,VC,VA);} // one colour over the whole sky
 void pw_tick(uint32_t now){T0=now;if(listed)return;if(skyH!=HOUR)mksky();
   storm(now);{float t=wx==PW_CLEAR?1:wx==PW_CLOUD?.45f:0;MDIM+=(t-MDIM)*.06f;if(MDIM<.004f&&t==0)MDIM=0;}
-  RUN(sky_band);
+  DEAL=0;RUN(sky_band);
   float s=now*.001f;if(gone&&now-tsw>900)have=gone=0;
   float tr=(now-tsw)*.001f,off=0;
   if(pend){float t=have?tr/.8f:1; // paint a little each frame, and only swap planes once it's all dry
@@ -684,7 +692,8 @@ void pw_tick(uint32_t now){T0=now;if(listed)return;if(skyH!=HOUR)mksky();
     float cy=cosf(yaw),sy=sinf(yaw),cp=cosf(pit),sp=sinf(pit),cb=cosf(bank),sb=sinf(bank);
     float fit=U(462.f)/(S->len*.93f)*(.80f+.20f*clampf(S->len/70,0,1)),wmax=U(462.f)/(S->span*.98f);if(fit>wmax)fit=wmax;DIRN=dirn;zoom+=(zoomt-zoom)*.09f;fit*=1+1.05f*zoom;
     float ox=PW_W+off*PW_W*2.3f+zoom*PW_W*.80f*sinf(s*.38f),oy=U(222+PW_TALL+3.5f*sinf(s*.9f)+fabsf(off)*-18),cx=S->len*.49f,cyy=S->h*.42f;
-    #define PROJ(X,Y,Z,o) {float x_=(X)-cx,y_=(Y)-cyy,z_=(Z);float y1=y_*cb-z_*sb,z1=y_*sb+z_*cb;float x2=x_*cy-z1*sy,z2=-x_*sy*1.f-z1*cy;/* z2 toward viewer */float y3=y1*cp-z2*-sp*-1.f,z3=z2*cp+y1*sp;float pk=1/(1-z3*.0035f*(60/S->len));o.x=x2*fit*pk;o.y=y3*fit*pk;o.z=z3*(12000/(S->len+S->span));}
+    const float far_=60/S->len,deep=12000/(S->len+S->span);
+    #define PROJ(X,Y,Z,o) {float x_=(X)-cx,y_=(Y)-cyy,z_=(Z);float y1=y_*cb-z_*sb,z1=y_*sb+z_*cb;float x2=x_*cy-z1*sy,z2=-x_*sy*1.f-z1*cy;/* z2 toward viewer */float y3=y1*cp-z2*-sp*-1.f,z3=z2*cp+y1*sp;float pk=1/(1-z3*.0035f*far_);o.x=x2*fit*pk;o.y=y3*fit*pk;o.z=z3*deep;}
     float lx=-.30f,ly=.82f,lz=.48f,amb=mixf(.50f,.22f,NIGHT),dif=mixf(.62f,.26f,NIGHT);if(S->mount==SLEIGH){amb=mixf(.55f,.46f,NIGHT);dif=mixf(.66f,.52f,NIGHT);} // he brings his own light
     int team=S->mount==SLEIGH;for(int i=0;i<nv;i++){Vtx*v=V+i;Pt q;if(team){float g=s*7.5f-v->v,X=v->x+v->u*1.4f*sinf(g),Y=v->y+(v->x<9.3f?.07f*sinf(g*.5f+v->x*.35f):.05f*sinf(s*2.3f));PROJ(X,Y,v->z,q);}else PROJ(v->x,v->y,v->z,q);
       float y1=v->ny*cb-v->nz*sb,z1=v->ny*sb+v->nz*cb,x2=v->nx*cy-z1*sy,z2=-v->nx*sy-z1*cy,y3=y1*cp-z2*sp,z3=z2*cp+y1*sp;
@@ -701,8 +710,8 @@ void pw_tick(uint32_t now){T0=now;if(listed)return;if(skyH!=HOUR)mksky();
         if((p==FUS||p==FUSB||p==ENG||p==LIP)&&(dirn>0?ar:-ar)<=0){TY[i][0]=32000;TY[i][1]=-32000;continue;}
         float y0=fminf(a->y,fminf(b->y,c->y)),y1=fmaxf(a->y,fmaxf(b->y,c->y));TY[i][0]=(int16_t)clampf(y0-1,-30000,30000);TY[i][1]=(int16_t)clampf(y1+1,-30000,30000);}
       for(int i=0;i<nbl;i++)for(int k=0;k<3;k++){if(BL[i][k].y<lo)lo=BL[i][k].y;if(BL[i][k].y>hi)hi=BL[i][k].y;}
-      ymin=(int)clampf(lo-2,0,PW_SSH);ymax=(int)clampf(hi+2,0,PW_SSH);splity=(int)(mixf(clampf(lo,0,PW_SSH),clampf(hi,0,PW_SSH),.52f)/2)*2;}
-    RUN(plane_band);
+      ymin=(int)clampf(lo-2,0,PW_SSH);ymax=(int)clampf(hi+2,0,PW_SSH);}
+    DEAL=ymin/PW_STRIP*PW_STRIP;RUN(plane_band);
     // lights: red and green wingtips, blinking beacon and strobes
     Pt q;float lk=mixf(.45f,1,NIGHT);uint32_t ph=now%1300;
     if(team){PROJ(NOSEX,NOSEY,0,q);float ax=(ox+(dirn>0?q.x:-q.x))/2,ay=(oy-q.y)/2,p=.75f+.25f*sinf(s*3);glow(ax,ay,9+5*zoom,0xff2a1c,p*.62f);glow(ax,ay,2.6f+2*zoom,0xff6a50,1); // guess who
@@ -714,13 +723,13 @@ void pw_tick(uint32_t now){T0=now;if(listed)return;if(skyH!=HOUR)mksky();
   if(mode==0&&hold&&(F.rare==3||F.emerg)&&now-tshow>(F.emerg?5000u:7000u)){tshow=now;if(F.from[0]&&F.to[0]){static int al;al^=1;if(al)route(now);else shout(now);}}
   if(mode==0&&hold&&F.rare!=3&&!F.emerg&&now-tshow>3600){hold=0;route(now);}
   if(mode==0&&have&&!gone&&now-tcity>5000){tcity=now;phase++;text(now,0);}
-  for(int i=0;i<nc;i++){if(C[i].left||C[i].dirty)BD=2;cell(C+i,now);}
-  if(wx==PW_FOG)for(int i=0;i<PW_W*PW_SKY;i++)blend(FB+i,CLOUD,118);
+  for(int i=0;i<nc;i++){if(C[i].left||C[i].dirty)moved(2,C[i].y,C[i].y+(C[i].big?PW_BIG_H:PW_SML_H));cell(C+i,now);}
+  if(wx==PW_FOG){VC=CLOUD;VA=118;RUN(veil);}
   if(wx==PW_RAIN||wx==PW_STORM){for(int i=0;i<95;i++){uint32_t h=(uint32_t)(i+1)*2654435761u;float v=300+(h>>24)*.9f;int y=(int)fmodf((h&1023)+s*v,PW_SKY/PW_K+20)-20,x=(int)fmodf((h>>10&1023)+4000-s*v*.28f*0+y*-.22f+60,272);
       for(int k=0;k<U(11);k++)for(int q=0;q<(PW_K+1)/2;q++){int Y=U(y)+k,X=U(x)-k/4+q;if(Y>=0&&Y<PW_SKY&&X>=0&&X<PW_W)blend(FB+Y*PW_W+X,0xdfe9f2,40+k*7/PW_K);}}
     for(int i=0;i<26;i++){uint32_t h=(uint32_t)(i+7)*2246822519u;float cyc=7+(h>>28),p=fmodf(s+(h&255)*.1f,cyc)/cyc;int x=(h>>8)%272;float y=((h>>16)&127)+(p>.7f?(p-.7f)*(p-.7f)*1500:0);if(y<PW_SKY/PW_K-2){glow(U(x),U(y),2.6f,0xffffff,.55f);glow(U(x+.8f),U(y+1.2f),1.8f,0x41586e,.5f);}}}
   if(wx==PW_SNOW)for(int i=0;i<130;i++){uint32_t h=(uint32_t)(i+3)*2654435761u;float z=.45f+(h>>28)/12.f,y=fmodf((h&1023)+s*(18+z*26),PW_SKY/PW_K+6)-3,x=fmodf((h>>10&1023)+s*z*9+7*sinf(s*.8f+i),272);glow(U(x),U(y),.9f+z,0xffffff,.9f);}
-  if(FLASH>0){int a=(int)(FLASH*255);for(int i=0;i<PW_W*PW_SKY;i++)blend(FB+i,0xdfe7ff,a);}
+  if(FLASH>0){VC=0xdfe7ff;VA=(int)(FLASH*255);RUN(veil);}
   int me=mode==0&&(F.flew[0]||F.fav)&&!F.emerg,up=mode==0&&(have||pend)&&!gone;FLC=mode?RIMC:F.fav?0xff5fa2:0xffc21a;ALC=F.emerg?0xff2414:F.rare==2?0x9fe6ff:F.rare?0xff3b30:0x46e08c;
   drawrim(now,up,F.bearing,me||(mode&&RIMC),mode==0&&F.emerg?1:mode==0&&(F.rare||F.lifer)&&!me?clampf(((F.rare==2?14000:9000)-(float)(now-tshow))/1500,0,1):0,up&&F.rare==3&&!F.emerg?isanta(F.type)?2:1:0);}
 
@@ -784,7 +793,7 @@ void pw_log(const PwLog*L){int t=L->tab<0||L->tab>2?0:L->tab;sheet(t,LTOP,LFOOT)
   for(int i=0;i<3;i++){int y=LFOOT+U(2+i*20);if(!L->foot[i][0])continue;ink(0,U(t?84:104),y+U(3),L->foot[i][0],GRN,255,0);if(i<2)bar(U(t?80:100),y+U(19),U(264),y+U(20),RUL,200);int rt=PW_W-U(9)-OVER-inset[y+U(17)];if(rt>U(262))rt=U(262);if(L->foot[i][1])ink(1,rt-pw_width(PW_HND_W,L->foot[i][1]),y-U(3),L->foot[i][1],PEN,240,0);}
   for(int i=0;i<2;i++)if(L->note[i])ink(1,(PW_W-pw_width(PW_HND_W,L->note[i]))/2,LTOP+(3+i)*LROW-U(1),L->note[i],PEN,240,0);
   if(L->year&&*L->year){ink(0,U(24),LFOOT+U(5),"YEAR",GRN,255,0);ink(1,U(22),LFOOT+U(18),L->year,PEN,240,0);bar(U(20),LFOOT+U(42),U(66),LFOOT+U(43),RUL,220);}
-  turner(L->page,L->pages);BD=2;}
+  turner(L->page,L->pages);moved(2,PW_SKY,PW_H);}
 // Headings reach down over the top line so there's a finger's worth to hit, and never turn the page.
 int pw_log_hit(int x,int y){x/=PW_K;y/=PW_K;if(y<62)return x<83?0:x<143?1:x<203?2:3;
   if(logtab<3&&y<104){int c=logtab?4:5;while(c>0&&x<LX[logtab][c])c--;return 10+c;}return x<136?4:5;}
@@ -832,7 +841,7 @@ void pw_map(const PwHop*h,int n,int page){Chart*G=(Chart*)(void*)TB;bakerow=0;me
         if(r==rows-1&&tot>rows){snprintf(b,sizeof b,"AND %d MORE",tot-r);ink(1,U(x0),y,b,PEN,240,0);break;}
         int m=-1;if(side){for(int j=0;j<nk;j++)if(G->k[j].n>0&&(m<0||G->k[j].n>G->k[m].n))m=j;snprintf(b,sizeof b,"%s",G->k[m].name?G->k[m].name:G->k[m].c);snprintf(v,sizeof v,"%d",G->k[m].n);G->k[m].n=0;}else{for(int j=0;j<ns;j++)if(G->s[j].n>0&&(m<0||G->s[j].n>G->s[m].n))m=j;snprintf(b,sizeof b,"%s",G->s[m].c);snprintf(v,sizeof v,"%d",G->s[m].n);G->s[m].n=0;}
         int w=pw_width(PW_HND_W,v);ink(1,U(x1)-w,y,v,PEN,240,0);int q=0,nn=(int)strlen(b),bw=pw_width(PW_HND_W,b),room=U(x1-x0-6)-w;if(bw>room)q=(bw-room+nn-1)/nn;ink(1,U(x0),y,b,PEN,240,q);}}
-    if(!nk)ink(1,U(mid+10),y0+U(23),"ADD FLIGHT NUMBERS",PEN,150,U(1));turner(1,2);BD=2;return;}
+    if(!nk)ink(1,U(mid+10),y0+U(23),"ADD FLIGHT NUMBERS",PEN,150,U(1));turner(1,2);moved(2,PW_SKY,PW_H);return;}
   const int SR=6;int y0=PW_H-U(44)-SR*LROW;sheet(3,PW_H,PW_H);cX0=0;cY0=U(63);cW=PW_W;cH=y0-U(4)-cY0;if(cH>U(230+PW_TALL))cH=U(230+PW_TALL);cM=G->m;
   // how much of the world to show: everything you've flown over, with the widest empty stretch of longitude left out
   float ylo=1e9f,yhi=-1e9f;int any=0;const float RD=PI/180;
@@ -878,7 +887,7 @@ void pw_map(const PwHop*h,int n,int page){Chart*G=(Chart*)(void*)TB;bakerow=0;me
   if(far>=0){nums(b,sizeof b,best*uk);snprintf(v,sizeof v,"%.3s TO %.3s  %s %s",h[far].from,h[far].to,b,un);}else v[0]=0;entry(y0+LROW*2,14,258,"LONGEST",v);
   nums(b,sizeof b,km*uk);snprintf(v,sizeof v,"%s %s",b,un);entry(y0+LROW*3,15,257,"DISTANCE",v);snprintf(v,sizeof v,"%.2f",km/40075.f);entry(y0+LROW*4,16,256,"LAPS AROUND THE EARTH",v);
   {int m=-1;for(int j=0;j<nl;j++)if(m<0||G->l[j].n>G->l[m].n)m=j;if(m>=0)snprintf(v,sizeof v,"%s AND %s  X%d",G->s[G->l[m].a].c,G->s[G->l[m].b].c,G->l[m].n);else v[0]=0;entry(y0+LROW*5,19,253,"USUAL ROUTE",v);}
-  turner(0,2);BD=2;}
+  turner(0,2);moved(2,PW_SKY,PW_H);}
 
 /* ---------- your favourite plane ---------- */
 #define FAV_FRESH 600u      // a look this recent counts as now

@@ -34,17 +34,26 @@ static bool retype() {
     else if (q) { if (q->planes < 65535) q->planes++; if (s.first < q->first) { strlcpy(q->reg, s.reg, sizeof q->reg); q->first = s.first; } } }
   if (any) for (int i = 1; i < nKind; i++) { Kind t = kinds[i]; int j = i; for (; j > 0 && kinds[j - 1].first > t.first; j--) kinds[j] = kinds[j - 1]; kinds[j] = t; }
   return any; }
+// The list of planes seen has room for 4096, mostly empty. Only the ones that are there get written, each with its place in the list, because the whole chip stops while it writes.
+struct SeenAt { uint16_t at; Seen s; };
+static bool seenWrite() {
+  SeenAt *b = (SeenAt *)heap_caps_calloc(MAXS, sizeof(SeenAt), MALLOC_CAP_SPIRAM); if (!b) return false; int n = 0;
+  for (int i = 0; i < MAXS; i++) if (seen[i].reg[0]) { b[n].at = i; b[n++].s = seen[i]; }
+  bool ok = writeAll("/seen2.bin", b, n * sizeof(SeenAt)); heap_caps_free(b); if (ok && LittleFS.exists("/seen.bin")) LittleFS.remove("/seen.bin"); return ok; }
+static void seenRead() {   // older firmware wrote all 4096 to seen.bin
+  File f = LittleFS.open("/seen2.bin", "r"); if (!f) { if (!readAll("/seen.bin", seen, MAXS * sizeof(Seen))) memset(seen, 0, MAXS * sizeof(Seen)); return; }
+  SeenAt e; while (f.read((uint8_t *)&e, sizeof e) == sizeof e) if (e.at < MAXS) seen[e.at] = e.s; f.close(); }
 static void storeBegin() {
-  LittleFS.begin(true); for (const char *n : {"/flights.txt", "/seen.bin", "/types.bin"}) rescue(n);
+  LittleFS.begin(true); for (const char *n : {"/flights.txt", "/seen.bin", "/seen2.bin", "/types.bin"}) rescue(n);
   flown = (Flown *)heap_caps_calloc(MAXF, sizeof(Flown), MALLOC_CAP_SPIRAM); seen = (Seen *)heap_caps_calloc(MAXS, sizeof(Seen), MALLOC_CAP_SPIRAM); kinds = (Kind *)heap_caps_calloc(MAXK, sizeof(Kind), MALLOC_CAP_SPIRAM);
   if (!flown || !seen || !kinds) return;
-  if (!readAll("/seen.bin", seen, MAXS * sizeof(Seen))) memset(seen, 0, MAXS * sizeof(Seen)); if (!readAll("/types.bin", kinds, MAXK * sizeof(Kind))) memset(kinds, 0, MAXK * sizeof(Kind));
+  seenRead(); if (!readAll("/types.bin", kinds, MAXK * sizeof(Kind))) memset(kinds, 0, MAXK * sizeof(Kind));
   for (int i = 0; i < MAXS; i++) seen[i].reg[9] = seen[i].type[4] = 0; for (nKind = 0; nKind < MAXK && kinds[nKind].type[0]; nKind++) kinds[nKind].type[4] = kinds[nKind].reg[9] = 0;
   if (retype()) seenDirty = true;
 }
 static void seenSave(bool force) {
   if (!seenDirty || (!force && millis() - seenSaved < 60UL * 60000UL)) return;
-  uint32_t t = millis(); if (writeAll("/seen.bin", seen, MAXS * sizeof(Seen)) && writeAll("/types.bin", kinds, MAXK * sizeof(Kind))) seenDirty = false;
+  uint32_t t = millis(); if (seenWrite() && writeAll("/types.bin", kinds, MAXK * sizeof(Kind))) seenDirty = false;
   seenSaved = millis(); Serial.printf("[store] saved what's been spotted in %lu ms\n", (unsigned long)(seenSaved - t));
 }
 // finds the entry for a tail number; when full, the plane not seen for longest gives up its spot nearby
