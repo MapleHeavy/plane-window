@@ -1914,7 +1914,10 @@
         let i = MODES.indexOf(paper === 'list' ? 'live' : mode);
         do i = (i + dir + N) % N;
         while ((MODES[i] === 'track' && !cfg.flight) || (MODES[i] === 'fav' && !cfg.fav));
-        return go(MODES[i]);
+        go(MODES[i]);
+        const on = MODES.filter((m) => (m !== 'track' || cfg.flight) && (m !== 'fav' || cfg.fav));
+        if (!paper) X.dots(on.indexOf(MODES[i]), on.length);
+        return;
       } // no flight to track or no favourite, no board for it
       if (!tap) return;
       if (paper === 'list') {

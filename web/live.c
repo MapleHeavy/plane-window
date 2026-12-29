@@ -9,6 +9,7 @@ X("flight")PwFlight*flight(void){return &f;}
 X("text")char*text_(void){return txt[0];}
 X("show")void show(void){pw_show(&f);}
 X("update")void update(void){pw_update(&f);}
+X("dots")void dots(int i,int n){pw_dots(i,n);}
 X("look")void look(void){pw_look();}
 X("page")void page(int plane){pw_page(rows(),plane?&f:0);}
 X("rows")void rows_(void){pw_page_rows(rows());}

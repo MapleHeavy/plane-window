@@ -14,6 +14,7 @@ X("weather")void weather(int k){pw_weather(k);}
 X("hour")void hour(float h){pw_hour(h);}
 X("drag")void drag(float d){pw_drag(d);}
 X("zoom")void zoom(void){pw_zoom();}
+X("dots")void dots(int i,int n){pw_dots(i,n);}
 static int shut;static const char*ST[]={"GOOD NIGHT","GOOD MORNING","HELLO AGAIN"};
 X("shade")void shade(float p,int t){shut=p>0;pw_shade(p,ST[t]);}
 X("smove")float smove(int c,float from,uint32_t ms){return pw_shade_move(c,from,ms);}

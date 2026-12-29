@@ -221,26 +221,39 @@ const Fun = (() => {
     g.fillStyle = '#0d0d0e';
     g.fillRect(0, 430, 1080, 920);
     flaps(g, String(s.y), 60, 200, 104, 150, 4, '#f3f1ea');
+    const some = (n, unit = '') => n && num(n) + unit;
     const R = [
-      ['Flights I took', s.flights && num(s.flights)],
-      ['Time in the air', s.minutes && `${num(s.minutes / 60)} HR`],
-      ['Distance flown', s.km && `${num(s.km)} KM`],
+      ['Distance flown', some(s.km, ' KM')],
+      ['New planes spotted', some(s.planes)],
+      ['Flights I took', some(s.flights)],
+      ['Time in the air', some(s.minutes / 60, ' HR')],
       ['Longest flight', s.long],
-      ['Airports', s.airports],
-      ['Type I flew most', s.ride],
-      ['New planes spotted', s.planes && num(s.planes)],
-      ['New types', s.types],
-      ['Rare ones', s.special],
+      ['Airports', some(s.airports)],
+      ['Flew most on', s.ride],
       ['Came by most', s.regular],
+      ['New types', some(s.types)],
+      ['Rare ones', some(s.special)],
     ].filter((r) => r[1]);
     if (!R.length) R.push(['Nothing yet', 'LOOK UP']);
-    const step = Math.min(82, 780 / R.length);
+    // the first two get a line each, the rest go in two columns
     R.forEach(([l, v], i) => {
-      const y = 484 + i * step;
-      text(g, l, 60, y + 46, 42, '#c9cbce', 'left', 375);
-      flaps(g, String(v), 1020 - 11 * 52, y, 52, 64, 11, i % 2 ? '#f3f1ea' : YEL, true);
+      const big = i < 2,
+        x = big || i % 2 === 0 ? 60 : 560,
+        y = big ? 476 + i * 178 : 838 + (((i - 2) / 2) | 0) * 118;
+      text(g, l, x, y + 30, 34, '#b9bcc1');
+      const w = big ? 88 : 50;
+      flaps(
+        g,
+        String(v),
+        x - 2,
+        y + 42,
+        Math.min(w, (big ? 960 : 460) / v.length),
+        big ? 112 : 64,
+        v.length,
+        i % 2 ? '#f3f1ea' : YEL,
+      );
     });
-    text(g, 'planewindow.app', 540, 1322, 30, '#8b8f95', 'center');
+    text(g, 'planewindow.app', 1020, 404, 32, '#1b1f25', 'right');
     return { canvas, alt: `My ${s.y} in planes. ` + R.map((r) => r.join(': ')).join('. ') };
   };
 
@@ -285,7 +298,7 @@ const Fun = (() => {
       );
       if (q.done) plane(g, x + S / 2, y + S - 32, 0.72, INK);
     });
-    g.strokeStyle = 'rgba(27,31,37,.8)';
+    g.strokeStyle = 'rgba(27,31,37,.4)';
     g.lineWidth = 8;
     g.lineCap = 'round';
     for (const l of c.lines) {

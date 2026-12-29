@@ -54,6 +54,7 @@ void pw_init(
 void pw_show(const PwFlight *f);   // new plane: flaps flip, plane swaps
 int pw_rarity(const PwFlight *f);  // works out the rare field: 0 to 3. Type SLEI is Santa
 void pw_update(const PwFlight *f); // same plane, fresh numbers
+void pw_dots(int i, int n);        // after a swipe: which of the n boards this is, for a couple of seconds
 void pw_look(void);                // says LOOK UP for a few seconds, then goes back to the route
 // A full board of your own: clock, recap, trip countdown, empty-sky sign.
 // rows = 6 lines of 7, 14, 14, 14, 13 and 12 letters. plane may be NULL for just sky.

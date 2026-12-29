@@ -2517,8 +2517,18 @@ static int kinds(int *k) {
 
 static void route(uint32_t now) {
   char b[40];
-  snprintf(b, 40, "%s>%s", F.from, F.to);
-  setrow(0, F.from[0] && F.to[0] ? b : "--- ---", now);
+  const char *num = F.callsign;
+  while (*num >= 'A' && *num <= 'Z') {
+    num++;
+  }
+  if (F.from[0] && F.to[0]) {
+    snprintf(b, 40, "%s>%s", F.from, F.to);
+  } else if (nL->iata[0] && *num) { // no route: the biggest line says who it is instead
+    snprintf(b, 40, "%s%s", nL->iata, num);
+  } else {
+    snprintf(b, 40, "%.7s", F.reg[0] ? F.reg : F.callsign);
+  }
+  setrow(0, b, now);
 }
 
 static void shout(uint32_t now) {
@@ -2606,6 +2616,9 @@ static void text(uint32_t now, int all) {
     sp = 1;
   }
   snprintf(b, 40, "%s%*s%s", no2, sp, "", nm);
+  if (!F.from[0] || !F.to[0]) { // the number is already up top
+    snprintf(b, 40, "%s", PILOT ? F.type : pw_type_name(F.type));
+  }
   if (cityside == 2 && F.built) {
     snprintf(b, 40, "BUILT %d %2dY", F.built, F.age);
   }
@@ -2743,6 +2756,8 @@ void pw_list(const PwFlight *l, int n) {
   if (n < 1) {
     tiny((PW_W - 13 * PW_TNY_W) / 2, U(220), "NOTHING ABOVE", 0x9aa0a6);
   }
+  const char *tip = n < 1 ? "TAP TO GO BACK" : "TAP ONE TO SEE IT";
+  tiny((PW_W - (int)strlen(tip) * PW_TNY_W) / 2, PW_H - U(36), tip, 0x9aa0a6);
   for (int i = 0; i < n && i < PW_LIST_ROWS; i++) {
     int y = PW_LIST_TOP + i * PW_LIST_H;
     const PwFlight *f = l + i;
@@ -2769,11 +2784,14 @@ int pw_list_hit(int y) {
   return y >= PW_LIST_TOP && k < listed ? k : -1;
 }
 
+static int DOTN; // how many dots are up, 0 for none
+
 void pw_list_close(void) {
   if (!listed) {
     return;
   }
   listed = 0;
+  DOTN = 0;
   backdrop();
   rimback();
   for (int i = 0; i < nc; i++) {
@@ -2998,6 +3016,33 @@ void pw_show(const PwFlight *f) {
   mode = 0;
   swap(f);
   text(T0, 1);
+}
+
+static uint32_t DOTT;
+
+static void undot(void) {
+  for (int y = PW_H - U(28); y < PW_H - U(16); y++) {
+    memcpy(FB + y * PW_W + PW_W / 4, FC + y * PW_W + PW_W / 4, PW_W / 2 * 2);
+  }
+  moved(1, PW_H - U(28), PW_H - U(16));
+  DOTN = 0;
+}
+
+void pw_dots(int i, int n) {
+  undot();
+  DOTN = n;
+  DOTT = T0;
+  for (int k = 0; k < n; k++) {
+    int cx = PW_W / 2 + U(12) * (2 * k - n + 1) / 2, cy = PW_H - U(22), r = k == i ? U(4) : U(3);
+    for (int y = -r; y <= r; y++) {
+      for (int x = -r; x <= r; x++) {
+        float d = r + .3f - sqrtf((float)(x * x + y * y));
+        if (d > 0) {
+          blend(FB + (cy + y) * PW_W + cx + x, k == i ? 0xffc21a : 0x7c8087, d > 1 ? 255 : (int)(d * 255));
+        }
+      }
+    }
+  }
 }
 
 void pw_look(void) {
@@ -3644,6 +3689,9 @@ void pw_tick(uint32_t now) {
       moved(2, C[i].y, C[i].y + (C[i].big ? PW_BIG_H : PW_SML_H));
     }
     cell(C + i, now);
+  }
+  if (DOTN && now - DOTT > 2200) {
+    undot();
   }
   if (wx == PW_FOG) {
     VC = CLOUD;

@@ -7,19 +7,20 @@ body{margin:0;background:var(--wall);color:var(--ink);font:17px/1.55 Barlow,syst
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
 h1,h2,h3,button,.big{font-family:"Barlow Condensed",system-ui,sans-serif}h1{font-weight:600;font-size:clamp(38px,6vw,56px);line-height:1.02;margin:0 0 12px}h2{font-weight:600;font-size:20px;line-height:1.2;margin:22px 0 8px}h3{font-weight:600;font-size:18px;line-height:1.2;margin:16px 0 8px}
 p{margin:0 0 12px;max-width:62ch}.m{color:var(--mute);font-size:15px}b{font-weight:500}a{color:inherit;text-underline-offset:3px}
-main{overflow-x:clip;max-width:1040px;margin:auto;padding:0 16px 40px;display:grid;grid-template-columns:464px minmax(0,1fr);gap:0 48px;align-items:start}
+main{overflow-x:clip;max-width:1080px;margin:auto;padding:0 16px 40px;display:grid;grid-template-columns:500px minmax(0,1fr);gap:0 48px;align-items:start}
 .intro{grid-column:2;padding-top:16px}#win{grid-column:1;grid-row:1/span 2}.ctl{grid-column:2}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.intro,.ctl,#win{grid-column:1;grid-row:auto}.intro{padding-top:4px}}
 /* The printed case, drawn to size from the print files at 0.198 mm a pixel: body 106 x 166 mm, slim ring, new stand. */
 #win{--s:.8;position:relative;width:calc(535px*var(--s));height:calc(878px*var(--s));justify-self:center;margin:12px 0}
-@media(min-width:861px){#win{position:sticky;top:12px}}
-@media(max-width:500px){#win{--s:.7;margin:14px 0 4px}}@media(max-width:380px){#win{--s:.56}}
+@media(min-width:861px){#win{position:sticky;top:12px}}@media(min-width:861px) and (min-height:860px){#win{--s:.93}}@media(min-width:861px) and (max-height:740px){#win{--s:.72}}
+/* on a phone it's cropped in close: the sides run off the screen so the picture can be bigger */
+@media(max-width:500px){#win{--s:.88;margin:14px 0 4px}}@media(max-width:380px){#win{--s:.76}}
 .case{position:absolute;left:0;top:0;width:535px;height:878px;scale:var(--s);transform:translate(50%,50%) perspective(1500px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translate(-50%,-50%);transform-origin:0 0;transition:transform .25s ease-out}
 .case i{position:absolute;display:block}
 .body{inset:0 0 40px;border-radius:81px;background:linear-gradient(160deg,#efece4,#e2dfd5 45%,#d3cfc4);box-shadow:inset 3px 3px 5px #fbf9f4,inset -4px -5px 9px #b4afa3,0 26px 40px -12px rgba(0,0,0,.38)}
 .ring{left:61.5px;top:81px;width:412px;height:616px;border-radius:150px;background:linear-gradient(165deg,#a2a4a7,#8b8d91 40%,#75777b);box-shadow:inset 3px 4px 5px #c3c5c8,inset -4px -5px 8px #5b5d61,0 5px 9px rgba(70,64,52,.42)}
 .lip{left:128px;top:146px;width:279px;height:486px;border-radius:84px;background:linear-gradient(#4f5155,#7e8084 60%,#a5a7aa)}
-.stand{left:25px;top:747px;width:485px;height:131px;border-radius:16px 16px 12px 12px;background:linear-gradient(#3b3d41,#26282b 14%,#1b1c1f);box-shadow:inset 0 2px 1px #5a5c61,0 -5px 8px -3px rgba(60,54,42,.45),0 22px 26px -10px rgba(0,0,0,.5)}
+.stand{left:25px;top:747px;width:485px;height:131px;border-radius:14px 14px 10px 10px;background:linear-gradient(90deg,rgba(0,0,0,.35),transparent 7% 93%,rgba(0,0,0,.35)),linear-gradient(#5d6066,#45484d 15px,#2c2e32 17px,#303236 60%,#1f2023);box-shadow:inset 0 1px 1px #83868c,0 -6px 9px -3px rgba(60,54,42,.45),0 22px 26px -10px rgba(0,0,0,.5)}
 #glass{position:absolute;left:116.5px;top:134px;width:302px;height:510px;background:#050607}
 #glass canvas{position:absolute;left:15px;top:15px;width:272px;height:480px;touch-action:pan-y;cursor:grab}
 #off{position:absolute;inset:0;background:#030303;border:0;padding:0;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .9s}#off.on{opacity:1;pointer-events:auto}
@@ -39,7 +40,7 @@ WIN='''<div id="win"><div class="case"><i class="body"></i><i class="ring"></i><
 <div id="glass"><canvas id="c" width="272" height="480" role="img" aria-label="A 3D plane flying above a split-flap board with its route and details"></canvas><button id="off" type="button" tabindex="-1" aria-label="Asleep. Tap to wake"></button></div><i class="stand"></i></div></div>'''
 CTRL='''<p id="st" class="m" role="status"></p>
 <h2>Try it</h2><p>Swipe the board to change modes, tap the plane for a close-up, or pull the shade down.</p><div class="k" id="b"></div>
-<div class="folds"><details name="demo" open><summary>Send a plane over</summary><div class="x"><div class="k" id="f"></div></div></details>
+<div class="folds"><details name="demo"><summary>Send a plane over</summary><div class="x"><div class="k" id="f"></div></div></details>
 <details name="demo"><summary>Rare, famous and faraway planes</summary><div class="x"><h3>Passing high overhead</h3><div class="k" id="fo"></div>
 <h3>Famous planes</h3><div class="k" id="fm"></div><p class="m" style="margin-top:6px">Blue rim is famous, red is rare, gold is one you've flown on. Santa only flies on Christmas Eve, but you can meet him early here. Nomadic, the ferry pilots, get the full rainbow.</p>
 <h3>When something's up</h3><div class="k" id="cx"></div><p class="m" style="margin-top:6px">Emergencies jump the queue and turn the rim red. A type you've never seen goes green and gets a number on your life list.</p>

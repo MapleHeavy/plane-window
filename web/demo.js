@@ -517,7 +517,7 @@ function PlaneWindow(wasm, opt) {
       X.init();
       const p2 = (n) => String(n).padStart(2, '0'),
         FS = Object.fromEntries(FLEET.map((f) => [f[0], f[4] || 0]));
-      let cur = A[1],
+      let cur = A[0],
         live = cur,
         board = null,
         shut = 0,
@@ -1080,6 +1080,7 @@ function PlaneWindow(wasm, opt) {
       const go = (i) => {
         i = (i + 8) % 8;
         i ? page(MODES[i]) : show(live);
+        if (!listOn) X.dots(i, 8);
       };
       chips(
         'b',
@@ -1415,15 +1416,15 @@ function PlaneWindow(wasm, opt) {
         );
       };
       X.calm(matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 0);
-      X.hour(T[0][1]);
+      X.hour(T[(hr = 3)][1]); // open at sunset, with a plane low over the city
       moon();
-      mark('h', 0);
+      mark('h', 3);
       mark('mo', 0);
       X.weather(0);
       mark('wx', 0);
       mark('pl', 0);
       draw(start);
-      show(A[1]);
+      show(A[0]);
       const loop = (t) => {
         requestAnimationFrame(loop);
         if (again && t > again) nap();

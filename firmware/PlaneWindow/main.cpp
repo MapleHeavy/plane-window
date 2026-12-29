@@ -41,7 +41,7 @@ static bool napTime();
 BB_SPI_LCD lcd;
 BBCapTouch touch;
 static uint16_t *fb, *skyFast;
-static uint16_t *strip;
+static uint16_t *strip, *strip2; // one lot is sent while the other fills
 
 // ---- drawing on two cores -----------------------------------------------------------------------
 static void (*volatile job)(int);
@@ -65,32 +65,68 @@ static void both(void (*fn)(int)) {
 // ---- sending pixels: the panel is wired sideways, so rows of our tall picture become its columns ----
 static float shadePos = 0; // the window shade: 0 up, 1 all the way down
 
-static void push(const uint16_t *src, int y0, int rows) { // src starts at the picture's row 0
-  const int w = PW_W;
-  const int c0 = max(0, -cfg.nudge), wide = w; // nudged one way the picture starts further along the panel,
-                                               // the other way its first columns fall off the edge
-  lcd.setAddrWindow(cfg.flip ? PW_H - y0 - rows : y0, max(0, cfg.nudge), rows, wide - c0);
-  for (int done = c0, end; done < wide; done = end) {
-    end =
-        min(done / 16 * 16 + 16, wide); // slow memory comes 16 pixels at a time, so use up each lot in one go
-    int n = 0;
-    for (int c = done; c < end; c++) {
-      int px = cfg.flip ? c : w - 1 - c;
-      const uint16_t *s = src + (cfg.flip ? y0 + rows - 1 : y0) * w + px;
-      int step = cfg.flip ? -w : w;
-      if (shadePos > 0) {
-        for (int r = 0; r < rows; r++, s += step) {
-          uint16_t v = pw_shade_over(*s, px, cfg.flip ? y0 + rows - 1 - r : y0 + r);
-          strip[n++] = (uint16_t)(v << 8 | v >> 8);
-        }
-      } else {
-        for (int r = 0; r < rows; r++, s += step) {
-          uint16_t v = *s;
-          strip[n++] = (uint16_t)(v << 8 | v >> 8);
-        }
+// The second core turns the next 16 columns around while this one sends the last 16
+static struct {
+  const uint16_t *src;
+  uint16_t *fill, *send;
+  int y0, rows, from, to, n;
+} lot;
+
+static void turn(int c0, int c1) {
+  const int w = PW_W, y0 = lot.y0, rows = lot.rows;
+  uint16_t *o = lot.fill;
+  for (int c = c0; c < c1; c++) {
+    int px = cfg.flip ? c : w - 1 - c;
+    const uint16_t *s = lot.src + (cfg.flip ? y0 + rows - 1 : y0) * w + px;
+    int step = cfg.flip ? -w : w;
+    if (shadePos > 0) {
+      for (int r = 0; r < rows; r++, s += step) {
+        uint16_t v = pw_shade_over(*s, px, cfg.flip ? y0 + rows - 1 - r : y0 + r);
+        *o++ = (uint16_t)(v << 8 | v >> 8);
+      }
+    } else {
+      for (int r = 0; r < rows; r++, s += step) {
+        uint16_t v = *s;
+        *o++ = (uint16_t)(v << 8 | v >> 8);
       }
     }
-    lcd.pushPixels(strip, n, DRAW_TO_LCD);
+  }
+}
+
+static void sendAndTurn(int core) {
+  if (core) {
+    lcd.pushPixels(lot.send, lot.n, DRAW_TO_LCD);
+  } else {
+    turn(lot.from, lot.to);
+  }
+}
+
+static void push(const uint16_t *src, int y0, int rows) { // src starts at the picture's row 0
+  const int c0 = max(0, -cfg.nudge); // nudged one way the picture starts further along the panel, the other
+                                     // way its first columns fall off the edge
+  lcd.setAddrWindow(cfg.flip ? PW_H - y0 - rows : y0, max(0, cfg.nudge), rows, PW_W - c0);
+  // slow memory comes 16 pixels at a time, so use up each lot in one go
+  auto next = [](int c) {
+    return min(c / 16 * 16 + 16, PW_W);
+  };
+  lot.src = src;
+  lot.y0 = y0;
+  lot.rows = rows;
+  lot.fill = strip;
+  int a = c0, b = next(a);
+  turn(a, b);
+  while (a < PW_W) {
+    lot.send = lot.fill;
+    lot.n = (b - a) * rows;
+    lot.fill = lot.send == strip ? strip2 : strip;
+    a = b;
+    b = lot.to = next(a);
+    lot.from = a;
+    if (a < PW_W) {
+      both(sendAndTurn);
+    } else {
+      sendAndTurn(1);
+    }
   }
 }
 
@@ -959,6 +995,18 @@ static void swipe(int dir) {
     m = (m + dir + BOARDS) % BOARDS;
   } while ((m == TRACK && !cfg.trackFlight[0]) || (m == FAV && !cfg.fav[0]));
   go(m);
+  int i = 0, n = 0;
+  for (int k = 0; k < BOARDS; k++) {
+    if ((k != TRACK || cfg.trackFlight[0]) && (k != FAV || cfg.fav[0])) {
+      if (k < m) {
+        i++;
+      }
+      n++;
+    }
+  }
+  if (m != LOGBOOK) {
+    pw_dots(i, n);
+  }
 } // no flight to track or no favourite, no board for it
 
 static void touchPoll() {
@@ -1220,10 +1268,12 @@ void setup() {
   routes = (Route *)heap_caps_calloc(MAXR, sizeof(Route), MALLOC_CAP_SPIRAM);
   logIdx = (uint16_t *)heap_caps_calloc(MAXS, 2, MALLOC_CAP_SPIRAM);
   strip = (uint16_t *)heap_caps_malloc(16 * PW_SKY * 2, MALLOC_CAP_DMA);
+  strip2 = (uint16_t *)heap_caps_malloc(16 * PW_SKY * 2, MALLOC_CAP_DMA);
   lcd.begin(DISPLAY_CYD_543);
   lcd.setRotation(0);
   light(0);
-  if (!fb || !work || !scan || !view || !routes || !strip || !logIdx || !flown || !seen || !kinds) {
+  if (!fb || !work || !scan || !view || !routes || !strip || !strip2 || !logIdx || !flown || !seen ||
+      !kinds) {
     Serial.println("[boot] Not enough memory. Is PSRAM on?");
     light(200);
     lcd.fillScreen(0xF800);
