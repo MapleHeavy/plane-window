@@ -64,7 +64,7 @@ build.sh               compiles the firmware with arduino-cli
 
 **Website, demo and phone app:** `pip install ziglang pillow`, then `bash web/build.sh`. It takes a few seconds and rebuilds everything in `public`. `npx wrangler dev` runs the site on your computer. To host your own copy, change the address in `wrangler.jsonc` first.
 
-**Case:** the STL and STEP files are in `public/print`, ready to use. `case/windows.py` makes the cabin, slim, bolted, retro and exit row windows, and a new style only needs a new outline. `case/case_v2.py` makes the body, fit test, back cover and stand, `case/classic_v2.py` makes the classic window, and `case/metal_body.py` makes the metal body.
+**Case:** the STL and STEP files are in `public/print`, ready to use. `case/windows.py` makes the cabin, slim, bolted, retro and exit row windows, and a new style only needs a new outline. `case/case_v2.py` makes the body, fit test, back cover and stand, `case/classic_v2.py` makes the classic window, `case/compact.py` makes the smaller case, and `case/metal_body.py` makes the metal body in both sizes.
 
 **Tests:** `node tests/book.test.js` and `node --experimental-default-type=module tests/worker.test.mjs`. Wrong plane types and your favourite plane: the same line as the window shape, with `tests/type.test.c` or `tests/fav.test.c`. Drawing on two cores: the same line again, with `tests/draw.test.c` and `-lpthread`. The window shape: `python3 -m ziglang cc -Wno-trigraphs -Ifirmware/PlaneWindow tests/window.test.c -lm -o window && ./window`.
 

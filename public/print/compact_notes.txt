@@ -1,0 +1,33 @@
+THE COMPACT PLANE WINDOW CASE for the Guition JC4827W543C 4.3" screen
+
+88 x 151 mm, where the bigger case is 106 x 166. The picture fills more of the front.
+It holds the screen on the same pegs, with the same opening and the same click-on back as the bigger case, which has
+been printed and fits a real screen. This one is new (Dec 29 2026). It fits on the computer, and nobody has finished
+printing one yet. Print the body first and try your screen in it if you'd rather be safe.
+
+PARTS (all print flat, no supports, and they only fit each other, not the bigger case)
+1 body           face down, 4 to 5 mm outer brim          cream or off-white
+2 window         flat side down, 0.12 mm layers           same colour as the body
+                 The slim window from the bigger case fits too. The other styles are too wide.
+3 back cover     flat side down                           same as the body. Snap the four thin corner tabs off afterwards
+4 desk stand     flat side down                           dark grey or black
+Parts 1, 2 and 3 fit together on one 256 mm plate. Print the stand on its own if it's another colour.
+
+SETTINGS
+PLA or PETG, 0.2 mm layers (0.12 for the window), 3 walls, 15% infill.
+Wash the plate with dish soap first, so the corners of the big flat parts don't lift.
+
+PUTTING IT TOGETHER
+- Cut 4 bits of leftover 1.75 mm filament, about 4 mm long. Push them into the front of the body and press the window on.
+- Clip the little antenna onto the round gold socket on the back of the board.
+- Lay the body face down. Drop the screen in face first with the USB-C port at the bottom, over the four pegs.
+- Plug in the cable. The plug sits 5 mm closer to the bottom edge than in the bigger case, so the stand is 5 mm taller
+  to give the cable room to bend.
+- Stick the antenna inside the back cover near the top, then press the cover on until it clicks.
+- Sit it in the stand with the cable in the channel, then press the cable into the clip at the back.
+
+THE METAL BODY (optional)
+plane_window_body_aluminum_compact.step replaces part 1. Send plane_window_body_drawing_compact.pdf with it, because the
+screw threads are only on the drawing. Use compact_3_back_cover_for_metal.stl for the back: it holds on with three M3
+machine screws, 6 to 8 mm, because it can't click onto metal. Put Kapton or electrical tape on the four posts and the
+inside of the front, so the metal can't touch the board. Nobody has made one yet.
