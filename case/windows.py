@@ -1,4 +1,4 @@
-# The slim, bolted, retro and exit row windows. Run it from this folder: pip install numpy trimesh shapely manifold3d matplotlib, then python3 windows.py
+# The cabin, slim, bolted, retro and exit row windows. Run it from this folder: pip install numpy trimesh shapely manifold3d matplotlib, then python3 windows.py
 # They all share the opening and the four 2 mm pin holes, so a new style only needs a new outline. Files land in styles/.
 # The classic window is rebuilt from its first version by classic_v2.py.
 import numpy as np, trimesh, os
@@ -67,3 +67,18 @@ T=affinity.translate(text('EXIT',15),0,65.0);A=Polygon([(0,4.2),(7.5,0),(0,-4.2)
 print('text box',[round(v,1) for v in T.bounds],'clear of the lip',round(T.distance(OPEN.buffer(4.6)),1))
 for g in (T.geoms if hasattr(T,'geoms') else [T]): m=ex(g,1.4);m.apply_translation([0,0,3.0]);P.append(m)
 done('window_exit_row',P)
+# cabin: like the window beside your seat. An oval trim, a dark gap, a wall that slopes in and a rim at the glass. No shade: the screen draws its own
+from shapely.geometry import LineString
+N=1440;th=np.linspace(0,2*np.pi,N,endpoint=False);e=2/3.0
+oval=Polygon(np.c_[46*np.sign(np.cos(th))*abs(np.cos(th))**e,67*np.sign(np.sin(th))*abs(np.sin(th))**e])
+def ray(poly):                         # where a ray from the middle meets an outline
+    return np.array([poly.exterior.intersection(LineString([(0,0),(300*np.cos(t),300*np.sin(t))])).coords[0] for t in th])
+a,b=ray(oval),ray(OPEN)
+P=[(0,2.2)]+[(.15*(1-np.cos(q)),2.2+6.3*np.sin(q)) for q in np.linspace(0,np.pi*.62,14)[1:]]   # how far in (0 the edge, 1 the glass) and how high
+P+=[(.255,7.6),(.262,4.2),(.315,4.2),(.322,6.7)]                                                  # the gap, 1 mm wide
+P+=[(.322+.478*k,6.7-4.5*k**.85) for k in np.linspace(.08,1,14)]                                   # the slope
+P+=[(.80+.0625*(1-np.cos(q)),2.2+1.5*np.sin(q)) for q in np.linspace(.15,np.pi*.9,12)]+[(.955,2.0),(1,1.2)]
+P=[(0,0)]+P+[(1,0)];K=np.arange(N);K2=np.roll(K,-1)
+v=np.vstack([np.c_[a*(1-u)+b*u,np.full(N,z)] for u,z in P]);f=[]
+for r in range(len(P)): p,q=r*N,(r+1)%len(P)*N;f+=[np.c_[p+K,p+K2,q+K2],np.c_[p+K,q+K2,q+K]]
+m=trimesh.Trimesh(v,np.vstack(f));trimesh.repair.fix_normals(m);done('window_cabin',[m])

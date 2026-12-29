@@ -12,19 +12,20 @@ These changes came out of that build:
 - Body and back cover: a smaller cable opening, lined up with the plug. That's only for looks. A body printed since
   Dec 28 works fine with these parts, so don't reprint it for this.
 - Not printed yet: the new stand and the smaller cable openings. They fit on the computer, checked against the real parts.
-- Not printed with this body yet: the classic, bolted, retro and exit row windows. They have the same opening
-  and pin holes as the slim one.
+- Not printed with this body yet: the cabin, classic, bolted, retro and exit row windows. They have the same opening
+  and pin holes as the slim one. The cabin window is new, and it's the deepest at 8.5 mm.
 If your screen is not this exact board, print cabin_window_0_fit_test.stl first. It takes about half an hour.
 
 PARTS (all print flat, no supports)
 0 fit test          flat side down               any colour. Optional. Just the pegs and the opening.
 1 body              face down on the bed         cream or off-white (matte ivory looks great)
-2 window            flat side down               grey. Pick ONE of the five styles:
-                                                 classic, slim, bolted, retro, exit_row
+2 window            flat side down               grey. Pick ONE of the six styles:
+                                                 cabin, classic, slim, bolted, retro, exit_row
+                                                 The cabin one looks best in the body's colour, in 0.12 mm layers
 3 back cover        flat side down               same as the body. Snap the four thin corner tabs off afterwards.
 4 desk stand        flat side down               dark grey or black
 
-All five windows have the same opening (52 x 93 mm, just inside the picture), so you can swap styles later.
+All six windows have the same opening (52 x 93 mm, just inside the picture), so you can swap styles later.
 For exit_row, change to red plastic at 3.2 mm if you want red letters (the lip around the window
 comes out red too). On a multi-colour printer, just paint the letters red.
 body_and_cover_together.stl is parts 1 and 3 in one file, for print shops that charge per file.

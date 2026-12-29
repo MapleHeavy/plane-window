@@ -2700,12 +2700,16 @@ static void text(uint32_t now, int all) {
   setrow(5, b, now);
 }
 
+static void panelrow(int y, int x0, int x1) { // the board's own colour, before any flaps
+  int k = (y - PW_SKY) / PW_K, g = k < 2 ? 92 - k * 20 : (PW_K == 1 ? 33 : 44) - k * 10 / 270;
+  for (int x = x0; x < x1; x++) {
+    FC[y * PW_W + x] = PW_K == 1 ? GREY(g) : pack(g, g + 2, g + 5);
+  }
+}
+
 static void backdrop(void) {
   for (int y = PW_SKY; y < PW_H; y++) {
-    int k = (y - PW_SKY) / PW_K, g = k < 2 ? 92 - k * 20 : (PW_K == 1 ? 33 : 44) - k * 10 / 270;
-    for (int x = 0; x < PW_W; x++) {
-      FC[y * PW_W + x] = PW_K == 1 ? GREY(g) : pack(g, g + 2, g + 5);
-    }
+    panelrow(y, 0, PW_W);
   }
   for (int r = 0; r < ROWS; r++) {
     int n = RN[r], w = r ? PW_SML_W : PW_BIG_W, gp = r ? U(2) : U(3), h = r ? PW_SML_H : PW_BIG_H,
@@ -3022,9 +3026,9 @@ static uint32_t DOTT;
 
 static void undot(void) {
   for (int y = PW_H - U(28); y < PW_H - U(16); y++) {
-    memcpy(FB + y * PW_W + PW_W / 4, FC + y * PW_W + PW_W / 4, PW_W / 2 * 2);
+    panelrow(y, PW_W / 4, PW_W - PW_W / 4);
   }
-  moved(1, PW_H - U(28), PW_H - U(16));
+  moved(2, PW_H - U(28), PW_H - U(16));
   DOTN = 0;
 }
 
@@ -3038,7 +3042,7 @@ void pw_dots(int i, int n) {
       for (int x = -r; x <= r; x++) {
         float d = r + .3f - sqrtf((float)(x * x + y * y));
         if (d > 0) {
-          blend(FB + (cy + y) * PW_W + cx + x, k == i ? 0xffc21a : 0x7c8087, d > 1 ? 255 : (int)(d * 255));
+          blend(FC + (cy + y) * PW_W + cx + x, k == i ? 0xffc21a : 0x7c8087, d > 1 ? 255 : (int)(d * 255));
         }
       }
     }
