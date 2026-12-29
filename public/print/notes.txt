@@ -2,12 +2,18 @@ CABIN WINDOW CASE for the Guition JC4827W543C 4.3" screen
 
 NOTHING ELSE TO BUY. The screen, these prints and a USB-C cable are the whole thing.
 
-WHERE THIS STANDS (Dec 28 2026)
-The first version of these files did not fit. The pegs were too close together and the opening showed the
-screen's black border. This is the redrawn set.
-- Tested on a real screen with the small fit test print: the screen sits on the four pegs and the picture
-  runs right to the plastic. That first test was a bit tight, so each peg was then moved out 0.2 to 0.4 mm.
-- Not built yet: the full body, the back cover with its posts, and the stand. They are being printed now.
+WHERE THIS STANDS (Dec 29 2026)
+The case has been printed and put together once, on a Bambu Lab A1 in matte PLA, with a real screen and the slim
+window. The screen sits on its pegs, the picture runs right to the plastic and the back cover closes.
+These changes came out of that build:
+- Back cover: shorter posts, so it closes, and a slot for the cable. If you printed it before Dec 29, print the new one.
+- Desk stand: new. The first one was loose and tipped too easily when you tapped the screen. This one is snugger, its
+  foot sticks out further at the back, and it has a channel that gives the cable room to bend, with a clip for the cord.
+- Body and back cover: a smaller cable opening, lined up with the plug. That's only for looks. A body printed since
+  Dec 28 works fine with these parts, so don't reprint it for this.
+- Not printed yet: the new stand and the smaller cable openings. They fit on the computer, checked against the real parts.
+- Not printed with this body yet: the classic, bolted, retro and exit row windows. They have the same opening
+  and pin holes as the slim one.
 If your screen is not this exact board, print cabin_window_0_fit_test.stl first. It takes about half an hour.
 
 PARTS (all print flat, no supports)
@@ -41,7 +47,8 @@ toward the side away from the ribbon cables. The four ear holes are about 112.85
 3.5 mm wide. The pegs are 2.6 mm.
 
 ALIGNMENT PINS (nothing to buy)
-The body and window have matching 2 mm holes. Cut 4 bits of leftover 1.75 mm filament, 4 to 5 mm long.
+The body and window have matching 2 mm holes. Cut 4 bits of leftover 1.75 mm filament, about 4 mm long.
+Longer ones keep the window from sitting flat.
 If the holes are tight, run a 2 mm drill bit through by hand.
 
 PUTTING IT TOGETHER
@@ -53,16 +60,18 @@ PUTTING IT TOGETHER
   Its four posts drop over the pegs and hold the board down.
   To get back in, hook a finger in the cover's big opening and pull.
 - If the cover won't stay clicked on your printer, 4 M3 x 10 self-tapping screws still fit the corners.
-- The USB-C plug sits in the space under the screen. The cable goes out the slot in the bottom
-  and through the notch in the back of the stand.
-- Sit it in the stand. It leans back 10 degrees.
+- The USB-C plug sits in the space under the screen. The cable bends out through the slot at the bottom of
+  the back cover. Plug it in first.
+- Sit the case in the stand with the cable in the channel, then press the cable into the clip at the back.
+  The clip is made for a cable about 3.7 mm thick. It leans back 10 degrees.
 
 THE METAL BODY (optional)
 plane_window_body_aluminum.step replaces part 1. It's for a machine shop, not a printer.
 Send plane_window_body_drawing.pdf with it, because the screw threads are only on the drawing.
-HOLD OFF: the metal body is still the first version. It has the old loose pocket, the old bigger
-opening and none of the pegs. It is being redrawn to match the printed body.
-Use 4 M3 machine screws, 6 to 8 mm, instead of the self-tapping ones.
-Put a layer of Kapton or electrical tape inside the pocket so the metal can't touch the board.
+This is the second version (Dec 29 2026). It has the same opening, posts, pegs and cable slot as the printed
+body, and takes the same window, back cover and stand. If you downloaded the first version, don't use it:
+the picture sat off centre in it and the back cover would not have gone on.
+The back cover doesn't click onto metal. Hold it on with 4 M3 machine screws, 6 to 8 mm.
+Put Kapton or electrical tape on the four posts and the inside of the front, so the metal can't touch the board.
 Keep the back cover plastic. Wi-Fi can't get out of an all-metal box.
-Nobody has made one yet.
+It fits on the computer, checked against the printed parts and a model of the screen. Nobody has made one yet.
