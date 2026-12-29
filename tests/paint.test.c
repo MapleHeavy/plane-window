@@ -31,7 +31,7 @@ int main(void){
   want("SkyTeam by tail",!strcmp(paint("DAL40","B764","N844MH")->name,"SKYTEAM"));want("the next Delta 767 is not",!strcmp(paint("DAL40","B764","N845MH")->name,"DELTA"));
   want("oneworld keeps the airline",!strcmp(paint("AAL100","B772","N791AN")->name,"AMERICAN")&&!strcmp(paint("AAL100","B772","N791AN")->title,"^ONEWORLD")&&rare("AAL100","B772","N791AN")==1);
   want("the next American 777 is plain",strcmp(paint("AAL100","B772","N792AN")->title,"^ONEWORLD")&&rare("AAL100","B772","N792AN")==0);
-  want("private planes unchanged",!strcmp(paint("CFABC","C172","C-FABC")->name,"PRIVATE")&&rare("CFABC","C172","C-FABC")==0);
+  want("private planes unchanged",!strcmp(paint("CFABC","C172","C-FABC")->name,"PRIVATE")&&rare("CFABC","C172","C-FABC")==0);want("C-FC** is a tail, not CANFORCE",rare("CFCSW","C172","C-FCSW")==0);want("real CANFORCE",rare("CFC01","CL60","")==1);want("real REACH",rare("RCH123","B738","")==1);
   {PwFlight f;memset(&f,0,sizeof f);strcpy(f.callsign,"FDX1");strcpy(f.type,"B77L");S=shape(&f);L=livery(&f);titled();want("big name",TN==5&&TSP==3&&THC>.9f);strcpy(f.callsign,"ACA1");L=livery(&f);titled();want("ordinary name",TN==10&&TSP==99&&TV0>.18f&&TV0<.3f&&TV1>.78f&&TV1<.84f);
    strcpy(f.callsign,"ICE1");L=livery(&f);titled();want("a long name is never blown up",THC<.7f);}
   printf("paint %d passed %d failed, %d airlines %d famous tails %d kinds\n",ok,bad,(int)(sizeof LV/sizeof*LV+sizeof LV2/sizeof*LV2),(int)(sizeof FAME/sizeof*FAME),(int)(sizeof KIND/sizeof*KIND));return bad;}

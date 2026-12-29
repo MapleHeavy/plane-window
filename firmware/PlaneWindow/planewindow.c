@@ -533,7 +533,8 @@ int pw_rarity(const PwFlight *f) { // 3 Nomadic (or Santa), 2 famous, 1 rare vis
       return 1;
     }
   }
-  return !strncmp(f->callsign, "CFC", 3) || !strncmp(f->callsign, "RCH", 3);
+  const char *c = f->callsign; // the digit matters: C-FCSW sends its tail as CFCSW, and that's not CANFORCE
+  return (!strncmp(c, "CFC", 3) || !strncmp(c, "RCH", 3)) && c[3] >= '0' && c[3] <= '9';
 }
 
 /* ---------- aircraft shapes, real dimensions in metres ---------- */
