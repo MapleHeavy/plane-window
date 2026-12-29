@@ -20,12 +20,27 @@ static bool writeAll(const char *name, const void *from, size_t n) {   // writte
   String tmp = String(name) + ".tmp"; File f = LittleFS.open(tmp, "w"); if (!f) return false; bool ok = f.write((const uint8_t *)from, n) == n; f.close();
   if (ok) { LittleFS.remove(name); LittleFS.rename(tmp, name); } else LittleFS.remove(tmp); return ok; }
 static void rescue(const char *name) { String tmp = String(name) + ".tmp"; if (!LittleFS.exists(tmp)) return; if (LittleFS.exists(name)) LittleFS.remove(tmp); else LittleFS.rename(tmp, name); }   // power went out between the two steps above
+// Planes spotted before their type was known to be wrong get the right one, and the life list follows. A type you only had by mistake comes off. Same rules as retype in book.js.
+static bool retype() {
+  bool any = false; PwFlight f;
+  for (int pass = 0; pass < 2; pass++) for (int i = 0; i < MAXS; i++) {   // first mark them all, so a wrong one can't stand in for another wrong one
+    Seen &s = seen[i]; if (!s.reg[0] || !s.type[0]) continue; memset(&f, 0, sizeof f); strlcpy(f.reg, s.reg, sizeof f.reg); strlcpy(f.type, s.type, sizeof f.type); if (!pw_fix_type(&f)) continue; any = true; if (!pass) continue;
+    char was[5]; strlcpy(was, s.type, sizeof was); strlcpy(s.type, f.type, sizeof s.type);
+    for (int k = 0; k < nKind; k++) if (!strcmp(kinds[k].type, was)) { Kind &q = kinds[k]; Seen *next = nullptr; bool mine = !strcmp(q.reg, s.reg); if (q.planes) q.planes--;
+      if (mine) for (int j = 0; j < MAXS; j++) if (seen[j].reg[0] && !strcmp(seen[j].type, was) && (!next || seen[j].first < next->first)) { PwFlight g; memset(&g, 0, sizeof g); strlcpy(g.reg, seen[j].reg, sizeof g.reg); strlcpy(g.type, was, sizeof g.type); if (!pw_fix_type(&g)) next = &seen[j]; }
+      if (!q.planes || (mine && !next)) { memmove(kinds + k, kinds + k + 1, (nKind - k - 1) * sizeof(Kind)); memset(&kinds[--nKind], 0, sizeof(Kind)); } else if (mine) { strlcpy(q.reg, next->reg, sizeof q.reg); q.first = next->first; } break; }
+    Kind *q = nullptr; for (int k = 0; k < nKind && !q; k++) if (!strcmp(kinds[k].type, s.type)) q = &kinds[k];
+    if (!q && nKind < MAXK) { q = &kinds[nKind++]; memset(q, 0, sizeof *q); strlcpy(q->type, s.type, sizeof q->type); strlcpy(q->reg, s.reg, sizeof q->reg); q->first = s.first; q->planes = 1; q->special = s.special; }
+    else if (q) { if (q->planes < 65535) q->planes++; if (s.first < q->first) { strlcpy(q->reg, s.reg, sizeof q->reg); q->first = s.first; } } }
+  if (any) for (int i = 1; i < nKind; i++) { Kind t = kinds[i]; int j = i; for (; j > 0 && kinds[j - 1].first > t.first; j--) kinds[j] = kinds[j - 1]; kinds[j] = t; }
+  return any; }
 static void storeBegin() {
   LittleFS.begin(true); for (const char *n : {"/flights.txt", "/seen.bin", "/types.bin"}) rescue(n);
   flown = (Flown *)heap_caps_calloc(MAXF, sizeof(Flown), MALLOC_CAP_SPIRAM); seen = (Seen *)heap_caps_calloc(MAXS, sizeof(Seen), MALLOC_CAP_SPIRAM); kinds = (Kind *)heap_caps_calloc(MAXK, sizeof(Kind), MALLOC_CAP_SPIRAM);
   if (!flown || !seen || !kinds) return;
   if (!readAll("/seen.bin", seen, MAXS * sizeof(Seen))) memset(seen, 0, MAXS * sizeof(Seen)); if (!readAll("/types.bin", kinds, MAXK * sizeof(Kind))) memset(kinds, 0, MAXK * sizeof(Kind));
   for (int i = 0; i < MAXS; i++) seen[i].reg[9] = seen[i].type[4] = 0; for (nKind = 0; nKind < MAXK && kinds[nKind].type[0]; nKind++) kinds[nKind].type[4] = kinds[nKind].reg[9] = 0;
+  if (retype()) seenDirty = true;
 }
 static void seenSave(bool force) {
   if (!seenDirty || (!force && millis() - seenSaved < 60UL * 60000UL)) return;
@@ -75,4 +90,4 @@ static bool spottedLoad(char *b) {   // replaces what's there, so the settings p
   while (char *l = strsep(&rest, "\r\n")) { char *c[7]; int k = 0; while (k < 7 && l) c[k++] = field(l); char reg[10], type[5];
     if (k == 7 && !strcmp(c[0], "S")) { keepChars(reg, sizeof reg, c[1], true); keepChars(type, sizeof type, c[2], false); int n = constrain(atoi(c[3]), 0, 65535); uint32_t a = strtoul(c[4], nullptr, 10), z = strtoul(c[5], nullptr, 10); if (!reg[0] || !n || !a || !z) continue; Seen *s = seenFind(reg); if (!s) continue; strlcpy(s->type, type, sizeof s->type); s->count = n; s->first = min(a, z); s->last = max(a, z); s->special = atoi(c[6]) ? 1 : 0; }
     else if (k == 6 && !strcmp(c[0], "K") && nKind < MAXK) { keepChars(type, sizeof type, c[1], false); keepChars(reg, sizeof reg, c[2], true); uint32_t a = strtoul(c[4], nullptr, 10); if (!type[0] || !a || kindFind(type)) continue; Kind &q = kinds[nKind++]; strlcpy(q.type, type, sizeof q.type); strlcpy(q.reg, reg, sizeof q.reg); q.planes = constrain(atoi(c[3]), 1, 65535); q.first = a; q.special = atoi(c[5]) ? 1 : 0; } }
-  bookRev = bookRev + 1; xSemaphoreGive(lock); seenDirty = true; seenSave(true); return !seenDirty; }
+  retype(); bookRev = bookRev + 1; xSemaphoreGive(lock); seenDirty = true; seenSave(true); return !seenDirty; }

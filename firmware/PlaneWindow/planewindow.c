@@ -607,6 +607,30 @@ void pw_flat(int on){if(FLAT==on)return;FLAT=on;listed=0;backdrop();mkrim();for(
 int pw_dirty(void){int d=BD;BD=0;return d;}
 int pw_airline(const char*iata,char*out){for(unsigned i=0;i<sizeof LV/sizeof*LV;i++)if(!strncmp(iata,LV[i].iata,2)){memcpy(out,LV[i].icao,4);return 1;}
   for(unsigned i=0;i<sizeof LV2/sizeof*LV2;i++)if(LV2[i].iata[0]&&!strncmp(iata,LV2[i].iata,2)){memcpy(out,LV2[i].icao,4);return 1;}return 0;}
+// The public plane lists look a type up by tail number. Canada hands tail numbers on, and the lists can keep the old plane's type for years,
+// so these airliners come through as a business jet, a trainer or a helicopter. Checked against Flightradar24, December 2026.
+// "was" has to match too, so a row stops doing anything the day the lists catch up.
+static const struct{char reg[8],was[5],now[5];}HANDED[]={
+  {"C-FDHG","M20T","A333"}, {"C-FFIP","CL35","B38M"}, {"C-FHEO","M20T","BCS3"}, {"C-FHGK","B06","BCS3"},
+  {"C-FHGQ","C172","BCS3"}, {"C-FHIO","B412","BCS3"}, {"C-FHLG","C550","BCS3"}, {"C-FHPE","DH3T","BCS3"},
+  {"C-FHPH","RC3","BCS3"}, {"C-FLGD","GLEX","B38M"}, {"C-FLPA","BE20","B752"}, {"C-FLUJ","B738","B38M"},
+  {"C-FZPJ","PA31","B763"}, {"C-GFJO","GL7T","B38M"}, {"C-GFJQ","GL7T","B38M"}, {"C-GKXS","C56X","E295"},
+  {"C-GKZE","B738","E295"}, {"C-GMIQ","B738","B38M"}, {"C-GPAJ","CL60","B763"}, {"C-GUUL","B37M","B38M"},
+  {"C-GXBS","C172","A21N"},
+};
+// could an airline be flying one of these?
+static int airliner(const char*t){char a=t[0],b=t[1],c=t[2],d=t[3];
+  if(a=='A'&&b>='0'&&b<='9')return b=='3'||(d=='N'&&((b=='1'&&c=='9')||b=='2'));              // not the A109, A139 and other helicopters
+  if(a=='B'&&b>='0'&&b<='9')return b=='7'||(b=='3'&&d=='M')||!strcmp(t,"B190");                // not the B350, B06 or B407
+  if(a=='E'&&b>='0'&&b<='9')return b=='1'||b=='7'||(b=='2'&&c=='9')||!strcmp(t,"E45X");         // not the Phenoms, Praetors and Legacys
+  return starts(t,"BCS")||starts(t,"CRJ")||starts(t,"DH8")||starts(t,"AT4")||starts(t,"AT7")||starts(t,"MD")||starts(t,"DC")||among("C919 F70 F100 SF34 SB20 SU95 RJ85 RJ1H D328",t);}
+// Puts a wrong type right, or blanks it if it can't be true and the real one isn't known. Gives back 1 if it changed something.
+int pw_fix_type(PwFlight*f){const char*c=f->callsign;if(!f->type[0])return 0;
+  for(unsigned i=0;i<sizeof HANDED/sizeof*HANDED;i++)if(!strcmp(f->reg,HANDED[i].reg)&&!strcmp(f->type,HANDED[i].was)){strcpy(f->type,HANDED[i].now);return 1;}
+  char al[4]={c[0],c[0]?c[1]:0,c[0]&&c[1]?c[2]:0,0};if(strlen(al)<3||c[3]<'0'||c[3]>'9')return 0;
+  // passenger airlines and Cargojet. FedEx, UPS and the charter companies do fly small ones
+  if(!among("ACA JZA ROU WJA WEN POE PTR TSC FLE CJT DAL EDV UAL AAL SWA JBU ASA UAE DLH BAW AFR KLM",al)||airliner(f->type))return 0;
+  f->type[0]=0;return 1;}
 int pw_size(const char*type){if(isanta(type))return 51;for(unsigned i=0;i<sizeof SH/sizeof*SH;i++)if(!strcmp(type,SH[i].code))return(int)(SH[i].len*SH[i].span);return 0;}
 const char*pw_type_name(const char*type){if(isanta(type))return SANTA.name;for(unsigned i=0;i<sizeof SH/sizeof*SH;i++)if(!strcmp(type,SH[i].code))return SH[i].name;return type;}
 void pw_init(uint16_t*fb,uint16_t*sky,void*work,void*sa,void*sb){FC=fb;FB=sky?sky:fb;TX=(Tex*)work;TB=TX+1;STR[0]=sa?sa:(uint8_t*)work+PW_TEX_BYTES;STR[1]=sb?sb:(uint8_t*)work+PW_TEX_BYTES+PW_STRIP_BYTES;

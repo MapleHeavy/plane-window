@@ -91,6 +91,7 @@ int  pw_dirty(void);                        // since last call: 0 only the sky m
 int  pw_airline(const char *iata, char *icao4); // "AC" to "ACA"
 int  pw_size(const char *type);             // length times span, to rank the biggest plane
 const char *pw_type_name(const char *type);
+int  pw_fix_type(PwFlight *f);              // call it on every plane as it comes in: the public lists get some types wrong
 #ifdef __cplusplus
 }
 #endif

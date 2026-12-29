@@ -148,7 +148,7 @@ static bool fetchTrack() {   // false means try again soon
       if (!o["lat"].is<float>()) continue; seen = true; if (t.down && now - t.downAt > 1800) break;   // landed is landed, even if that plane heads out again
       float gs = o["gs"] | 0.0f, away = t.route ? kmBetween(o["lat"], o["lon"], t.la, t.lo) : 0; bool air = o["alt_baro"].is<int>() && gs > 60; const char *ty = o["t"] | ""; bool prop = !strncmp(ty, "DH8", 3) || !strncmp(ty, "AT", 2); float v = away > 250 && (o["alt_baro"] | 0) < 25000 ? max(gs, prop ? 330.0f : 440.0f) : max(gs, 120.0f), kms = v * 1.852f / 3600;   // still climbing: use the speed it'll settle at
       if (air && !t.up) { bool from = t.route && (t.a != 0 || t.b != 0); float gone = from ? kmBetween(t.a, t.b, o["lat"], o["lon"]) : 0; uint32_t at = now - (uint32_t)(gone / kms + pad(gone)); if (from && begin && at + (strchr(cfg.trackWhen, 'T') ? 7200 : 5400) < begin) break; t.upAt = at; }   // it left before yours did: that's the one before, still on its way
-      PwFlight &f = t.f; strlcpy(f.callsign, t.tail ? "" : t.cs, sizeof f.callsign); if (ty[0]) upper(f.type, sizeof f.type, ty); if ((o["r"] | "")[0]) upper(f.reg, sizeof f.reg, o["r"] | ""); if (!f.callsign[0]) strlcpy(f.callsign, f.reg, sizeof f.callsign);
+      PwFlight &f = t.f; strlcpy(f.callsign, t.tail ? "" : t.cs, sizeof f.callsign); if (ty[0]) upper(f.type, sizeof f.type, ty); if ((o["r"] | "")[0]) upper(f.reg, sizeof f.reg, o["r"] | ""); if (!f.callsign[0]) strlcpy(f.callsign, f.reg, sizeof f.callsign); pw_fix_type(&f);
       f.kts = (int)lroundf(gs); f.heading = (int)(o["track"] | 0.0f); f.alt_ft = air ? o["alt_baro"].as<int>() : 0;
       if (air) { t.kms = kms; t.up = true; t.ground = t.down = t.guess = false; t.km = away; t.seen = now; }
       else { t.ground = true; if (t.up && !t.down && (!t.route || away < 40)) { t.down = true; t.downAt = now; } t.km = away; t.seen = now; }
@@ -171,7 +171,7 @@ static void tripHandover() {
 // Who's flying a number right now, for filling in today's flight on the settings page. A browser can't ask these services itself.
 struct Look { char no[10] = ""; int state = 0; char reg[10] = "", type[6] = ""; }; static Look look;   // 1 looking, 2 done
 static void fetchLook() { char u[110], c[12]; strlcpy(c, look.no, sizeof c); if (isdigit((uint8_t)c[2])) { char ic[5]; if (pw_airline(c, ic)) snprintf(c, sizeof c, "%s%s", ic, look.no + 2); } JsonDocument d(&psa); String b;
-  for (int i = 0; i < 2; i++) { snprintf(u, sizeof u, i ? "https://api.adsb.lol/v2/callsign/%s" : "https://opendata.adsb.fi/api/v2/callsign/%s", c); if (get(u, b) != 200 || deserializeJson(d, b) || !d["ac"].is<JsonArray>()) continue; for (JsonObject o : d["ac"].as<JsonArray>()) if ((o["r"] | "")[0]) { upper(look.reg, sizeof look.reg, o["r"] | ""); upper(look.type, sizeof look.type, o["t"] | ""); break; } break; } look.state = 2; }
+  for (int i = 0; i < 2; i++) { snprintf(u, sizeof u, i ? "https://api.adsb.lol/v2/callsign/%s" : "https://opendata.adsb.fi/api/v2/callsign/%s", c); if (get(u, b) != 200 || deserializeJson(d, b) || !d["ac"].is<JsonArray>()) continue; for (JsonObject o : d["ac"].as<JsonArray>()) if ((o["r"] | "")[0]) { upper(look.reg, sizeof look.reg, o["r"] | ""); PwFlight f; memset(&f, 0, sizeof f); strlcpy(f.callsign, c, sizeof f.callsign); strlcpy(f.reg, look.reg, sizeof f.reg); upper(f.type, sizeof f.type, o["t"] | ""); pw_fix_type(&f); strlcpy(look.type, f.type, sizeof look.type); break; } break; } look.state = 2; }
 static void clockText(char *o, size_t n, uint32_t at) { long l = (long)at + utcOff; snprintf(o, n, "%02ld:%02ld", l / 3600 % 24, l / 60 % 60); }
 
 // ---- the sky ----------------------------------------------------------------------------------
@@ -196,7 +196,7 @@ static bool readPlane(JsonObject o, Plane &q, int thisYear) {
   memset(&q, 0, sizeof q); q.lat = o["lat"]; q.lon = o["lon"]; strlcpy(q.hex, o["hex"] | "", sizeof q.hex); PwFlight &f = q.f;
   upper(f.callsign, sizeof f.callsign, o["flight"] | ""); for (int i = strlen(f.callsign) - 1; i >= 0 && f.callsign[i] == ' '; i--) f.callsign[i] = 0;
   upper(f.reg, sizeof f.reg, o["r"] | ""); upper(f.type, sizeof f.type, o["t"] | ""); strlcpy(f.cat, o["category"] | "", sizeof f.cat); strlcpy(f.squawk, o["squawk"] | "", sizeof f.squawk);
-  if (!f.callsign[0]) strlcpy(f.callsign, f.reg[0] ? f.reg : q.hex, sizeof f.callsign);
+  if (!f.callsign[0]) strlcpy(f.callsign, f.reg[0] ? f.reg : q.hex, sizeof f.callsign); pw_fix_type(&f);
   f.alt_ft = alt; f.kts = (int)lroundf(o["gs"] | 0.0f); f.heading = (int)(o["track"] | 0.0f); f.mach = (int)lroundf((o["mach"] | 0.0f) * 100); f.vs = (int)(o["baro_rate"] | 0.0f); f.dist_km = kmBetween(cfg.lat, cfg.lon, q.lat, q.lon); f.bearing = bearingTo(cfg.lat, cfg.lon, q.lat, q.lon);
   int y = o["year"].is<int>() ? o["year"].as<int>() : atoi(o["year"] | "0"); if (y > 1930 && y <= thisYear) { f.built = y; f.age = thisYear - y; }
   f.emerg = cfg.alerts ? checkCode(q.hex, atoi(f.squawk)) : 0; f.rare = pw_rarity(&f);
