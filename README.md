@@ -44,6 +44,7 @@ firmware/PlaneWindow   the program for the screen (Arduino, ESP32-S3)
   web.h, page.h        the settings page (page.h is made by web/mkpage.py)
   sim.h, simrun.h      checks for Espressif's emulator, left out of the normal build
 web                    the demo and the phone app
+  fun.js               your year, spotter bingo and boarding passes
   book.js, logedit.js  your flights: matching, merging, CSV, backups and the editor
   demo.*               the browser demo
   live.*               the phone app

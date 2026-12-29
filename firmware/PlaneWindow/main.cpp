@@ -106,6 +106,9 @@ static void pushBoard(bool all) {
   }
 }
 
+static uint32_t blinkAt = 0; // when it last blinked for a special plane
+static char looked[8] = "";  // and which one
+
 static void light(int v) {
   static int now = -1;
   if (v != now) {
@@ -1473,6 +1476,12 @@ void loop() {
         } else if (fresh) {
           pw_update(&cur.f);
         }
+        // blink once when a special plane gets close enough to see
+        if (cfg.alerts && rankOf(cur) >= 1 && cur.f.dist_km <= 10 && strcmp(looked, cur.hex)) {
+          strlcpy(looked, cur.hex, sizeof looked);
+          blinkAt = now;
+          pw_look();
+        }
       } else if (now - emptySince > 45000 || !shown[0]) {
         int k = cfg.quiet ? SIGN : CLOCK;
         if (!pageUp || pageKind != k || (int32_t)(now - nextPage) >= 0) {
@@ -1488,7 +1497,8 @@ void loop() {
     }
   }
 draw:
-  light(hour >= 7 && hour < 20 ? cfg.bright : cfg.nightBright);
+  int bright = hour >= 7 && hour < 20 ? cfg.bright : cfg.nightBright;
+  light(blinkAt && now - blinkAt < 2400 && (now - blinkAt) / 300 % 2 ? bright / 4 + 1 : bright);
   // draw a frame and send only what changed
   static bool shaded = false;
   shadeStep(now);

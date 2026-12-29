@@ -1723,6 +1723,9 @@ static const uint32_t SKC[][3] = {
 static uint32_t CLOUD;
 static const uint8_t BAY[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
 
+static void mkroof(void);
+static void mkground(const uint32_t *c);
+
 static void mksky(void) {
   int i = 0;
   while (DAY >= SKT[i + 1] && i < 7) {
@@ -1764,6 +1767,7 @@ static void mksky(void) {
       skyrow[y][x] = pack(r > 255 ? 255 : r, g > 255 ? 255 : g, b > 255 ? 255 : b);
     }
   }
+  mkground(c);
   skyH = DAY;
   skyHigh = HIGH;
 }
@@ -2906,6 +2910,7 @@ const char *pw_type_name(const char *type) {
 }
 
 void pw_init(uint16_t *fb, uint16_t *sky, void *work, void *sa, void *sb) {
+  mkroof();
   FC = fb;
   FB = sky ? sky : fb;
   TX = (Tex *)work;
@@ -2993,6 +2998,14 @@ void pw_show(const PwFlight *f) {
   mode = 0;
   swap(f);
   text(T0, 1);
+}
+
+void pw_look(void) {
+  if (!mode && !hold) {
+    hold = 1;
+    tshow = T0;
+    setrow(0, "LOOK UP", T0);
+  }
 }
 
 void pw_update(const PwFlight *f) {
@@ -3100,6 +3113,127 @@ static void trail(float x0, float y0, float x1, float y1, float w, float k) {
   }
 }
 
+// ---- the ground: a skyline when the plane is low, and city lights far below when it's up high at night
+enum { ROOFW = 360, ROOFH = 52 };
+
+static uint8_t ROOF[2][ROOFW];                   // how tall the city is at each column, far and near
+static uint16_t ROOFC[2][ROOFH], WINLIT, WINFAR; // its colours from the ground up
+static float CITY = 1;                           // 1 the skyline is up, 0 it has sunk out of view
+
+static void mkroof(void) {
+  uint32_t s = 7;
+  for (int k = 0; k < 2; k++) {
+    for (int x = 0; x < ROOFW;) {
+      s = s * 1103515245u + 12345u;
+      uint32_t r = s >> 8;
+      int w = (k ? 11 : 7) + r % 9;
+      // downtown in the middle, houses and trees either side
+      float d = 1 - fabsf(x - (k ? 120.f : 230.f)) / 95;
+      int h = (k ? 5 : 9) + (r >> 5) % 6 + (int)(clampf(d, 0, 1) * ((r >> 9) % (k ? 27 : 33)));
+      int spire = h > (k ? 22 : 28) && (r >> 15) % 2, step = (r >> 17) % 3;
+      for (int i = 0; i < w && x < ROOFW; i++, x++) {
+        int in = i < w - 1 - i ? i : w - 1 - i;
+        ROOF[k][x] = (uint8_t)(h - (step == 1 && in < 2 ? 4 : 0) + (spire && i == w / 2 ? 8 : 0));
+      }
+    }
+  }
+}
+
+static void mkground(const uint32_t *c) { // c: the sky's own three colours, so the city sits in the same haze
+  for (int k = 0; k < 2; k++) {
+    uint32_t body =
+        mixc(mixc(c[2], 0x4a6078, k ? .52f : .26f), k ? 0x070a14 : 0x141b33, NIGHT * (k ? .96f : .85f));
+    for (int y = 0; y < ROOFH; y++) {
+      uint32_t q =
+          mixc(mixc(body, c[2], .30f), body, (float)y / ROOFH + .25f > 1 ? 1 : (float)y / ROOFH + .25f);
+      q = mixc(q, 0xffa050, NIGHT * (1 - smooth(0, 22, (float)y)) * (k ? .10f : .26f)); // street glow
+      ROOFC[k][y] = pack(q >> 16, q >> 8 & 255, q & 255);
+    }
+  }
+  WINLIT = pack(0xff, 0xcf, 0x7a);
+  WINFAR = pack(0xb8, 0x90, 0x58);
+}
+
+static void skyline(uint32_t now, int y0, int y1) {
+  int sink = (int)((1 - CITY) * ROOFH * PW_K), top = PW_SKY - ROOFH * PW_K + sink;
+  int lit = (int)(smooth(.25f, 1, NIGHT) * 110); // the windows come on a few at a time
+  int off[2] = {(int)(now / 900 % ROOFW), (int)(now / 420 % ROOFW)};
+  for (int y = top > y0 ? top : y0; y < y1; y++) {
+    int h = (PW_SKY - 1 - y + sink) / PW_K;
+    uint16_t *o = FB + y * PW_W;
+    for (int x = 0; x < PW_W; x++) {
+      int b = dirn > 0 ? ROOFW - 1 - x / PW_K : x / PW_K; // it slides by the way the clouds do
+      int n = (b + off[1]) % ROOFW, f = (b + off[0]) % ROOFW, k = ROOF[1][n] > h;
+      if (!k && ROOF[0][f] <= h) {
+        continue;
+      }
+      int q = k ? n : f;
+      o[x] = ROOFC[k][h];
+      if (lit && q % 3 == 1 && h % 4 > 1 && h > 2 && h < ROOF[k][q] - 1 &&
+          ((uint32_t)(q * 7919 + (h / 4) * 104729 + k * 31) * 2654435761u >> 24) < (uint32_t)lit) {
+        o[x] = k ? WINLIT : WINFAR;
+      }
+    }
+  }
+}
+
+static void lights(uint32_t now, int y0, int y1) { // towns sliding by, from cruising height
+  float k = smooth(.3f, .9f, NIGHT) * (1 - CITY) * (wx ? .35f : 1);
+  int deep = U(58), top = PW_SKY - deep;
+  if (k < .03f || y1 <= top) {
+    return;
+  }
+  for (int y = top > y0 ? top : y0; y < y1; y++) { // dark land with a soft edge where it meets the sky
+    int a = (int)(smooth(0, 40 * PW_K, (float)(y - top)) * k * 150);
+    for (int x = 0; x < PW_W; x++) {
+      blend(FB + y * PW_W + x, 0x060a16, a);
+    }
+  }
+  uint32_t s = 11;
+  for (int t = 0; t < 17; t++) {
+    s = s * 1103515245u + 12345u;
+    float far = (float)t / 16, cy = 10 + far * far * 42, span = 420, wide = 14 + far * 40,
+          cx = fmodf((s >> 16) % 420 + now * .001f * (1.6f + far * 7), span) - 70;
+    if (dirn < 0) {
+      cx = 272 - cx;
+    }
+    for (int i = 0; i < 34; i++) {
+      s = s * 1103515245u + 12345u;
+      float a = (float)((s >> 16) % 628) * .01f, r = (float)((s >> 8) % 100) * .01f;
+      int x = (int)((cx + cosf(a) * r * wide) * PW_K),
+          y = top + (int)((cy + sinf(a) * r * wide * .16f) * PW_K);
+      if (y < y0 || y >= y1 || y < top || x < 0 || x + PW_K > PW_W) {
+        continue;
+      }
+      int al = (int)(k * (1.15f - r * .7f) * (110 + far * 130));
+      for (int j = 0; j < (PW_K + 1) / 2; j++) {
+        for (int q = 0; q < (PW_K + 1) / 2 && y + j < y1; q++) {
+          blend(FB + (y + j) * PW_W + x + q, i % 7 ? 0xffb65c : 0xdfeaff, al > 255 ? 255 : al);
+        }
+      }
+    }
+  }
+}
+
+static void comet(uint32_t now, int y0, int y1) { // a shooting star, about once a minute
+  uint32_t n = now / 53000, t = now % 53000;
+  if (NIGHT < .7f || wx || t > 900 || !n) {
+    return;
+  }
+  uint32_t s = n * 2654435761u;
+  float x = 40 + s % 150, y = 12 + (s >> 9) % 50, d = s >> 20 & 1 ? 1 : -1, h = t * .15f;
+  for (int i = 0; i < 34 * PW_K; i++) {
+    float b = h - (float)i / PW_K;
+    if (b < 0) {
+      break;
+    }
+    int px = (int)((x + d * b) * PW_K), py = (int)((y + b * .45f) * PW_K);
+    if (py >= y0 && py < y1 && px >= 0 && px < PW_W) {
+      blend(FB + py * PW_W + px, 0xffffff, (int)((1 - i / (34.f * PW_K)) * (1 - t / 900.f) * 255));
+    }
+  }
+}
+
 static void sky_band(int core) {
   (void)core;
   uint32_t now = T0;
@@ -3134,8 +3268,10 @@ static void sky_band(int core) {
         }
       }
     }
+    comet(now, y0, y1);
     sun(y0, y1);
     moon(y0, y1);
+    lights(now, y0, y1);
     float s = now * .001f;
     int op = (int)(mixf(225, 120, NIGHT));
     for (int i = 0; i < 3; i++) {
@@ -3158,6 +3294,9 @@ static void sky_band(int core) {
     }
     if (bolton) {
       bolt(y0, y1);
+    }
+    if (CITY > .02f) {
+      skyline(now, y0, y1);
     }
   }
 }
@@ -3185,6 +3324,7 @@ void pw_tick(uint32_t now) {
                                                                                   : 0);
   int alt = mode == 0 && nS && !isanta(F.type) ? F.alt_ft : 0; // 0: not a plane that's up there right now
   HIGH += ((alt > 0 ? clampf(alt / 38000.f, 0, 1) : .3f) - HIGH) * .05f;
+  CITY += ((alt < 14000 ? 1.f : 0.f) - CITY) * .04f;
   if (skyH != DAY || fabsf(skyHigh - HIGH) > .012f) {
     mksky();
   }
@@ -3281,8 +3421,8 @@ void pw_tick(uint32_t now) {
   }
     float side = dirn > 0 ? 1 : -1, lx = mixf(-.30f, clampf((SX_ - 136) / 60, -1, 1) * side * .72f, GOLDEN),
           ly = mixf(.82f, .42f, GOLDEN), lz = mixf(.48f, .55f, GOLDEN),
-          hl = 1 / sqrtf(lx * lx + ly * ly + (lz + 1) * (lz + 1)), shine = 0, amb = mixf(.50f, .22f, NIGHT),
-          dif = mixf(.62f, .26f, NIGHT);
+          hl = 1 / sqrtf(lx * lx + ly * ly + (lz + 1) * (lz + 1)), shine = 0, amb = mixf(.50f, .29f, NIGHT),
+          dif = mixf(.62f, .30f, NIGHT);
     if (S->mount == SLEIGH) {
       amb = mixf(.55f, .46f, NIGHT);
       dif = mixf(.66f, .52f, NIGHT);
@@ -3302,6 +3442,10 @@ void pw_tick(uint32_t now) {
             z2 = -v->nx * sy - z1 * cy, y3 = y1 * cp - z2 * sp, z3 = z2 * cp + y1 * sp;
       float d = x2 * lx + y3 * ly + z3 * lz,
             sh = amb + dif * (d > 0 ? d : d * .25f) + (y3 < 0 ? -y3 * .10f : 0);
+      if (NIGHT > .1f && !team && S->mount <= HIJET && S->len > 25 && v->x > S->len * .80f &&
+          v->y > S->h * .42f) {
+        sh += NIGHT * .52f; // lamps on the tailplane light up the airline's tail
+      }
       if (!team) { // gloss: brightest where the light would bounce straight at you
         float g = (x2 * lx + y3 * ly + z3 * (lz + 1)) * hl;
         if (g > .90f) {

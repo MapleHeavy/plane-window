@@ -141,8 +141,8 @@ static int simGet(const char *u, String &o) {
       "\",\"r\":\"C-GGPY\",\"t\":\"P28R\",\"alt_baro\":\"ground\",\"gs\":5,\"lat\":43.68,\"lon\":-79.4}";
   if (simCase == 2) {
     o += ",{\"hex\":\"a1b2c3\",\"flight\":\"OMD172  "
-         "\",\"r\":\"N123AB\",\"t\":\"B738\",\"alt_baro\":36000,\"gs\":440.1,\"track\":270.0,\"lat\":43.90,"
-         "\"lon\":-79.10}";
+         "\",\"r\":\"N123AB\",\"t\":\"B738\",\"alt_baro\":36000,\"gs\":440.1,\"track\":270.0,";
+    o += simNear ? "\"lat\":43.66,\"lon\":-79.40}" : "\"lat\":43.90,\"lon\":-79.10}";
   }
   o.replace("@@SQK", simEm == 1 ? "7700" : "1234");
   o += "],\"msg\":\"No error\",\"now\":1798050600000,\"total\":4,\"ctime\":1,\"ptime\":0}";
@@ -982,6 +982,10 @@ static void simScript(void *) {
   want("Nomadic pulls the window back", UNTIL(mode == LIVE && !strcmp(shown, "a1b2c3"), 25000));
   delay(7000);
   snap("nomadic");
+  want("no blink while it's too far to see", strcmp(looked, "a1b2c3"));
+  simNear = true;
+  want("blinks when it gets close", UNTIL(!strcmp(looked, "a1b2c3") && lcd.lightv < cfg.nightBright, 30000));
+  simNear = false;
   // the moon, a thunderstorm at the airport, and one very special night
   {
     float up, lit = pw_moon_now(&up);

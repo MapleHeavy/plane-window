@@ -10,5 +10,5 @@ $Z -O2 -o $P/planewindow.wasm demo.c $F/planewindow.c -lm
 $Z -O3 -DPW_K=3 -DPW_TALL=48 -o $P/live/planewindow3.wasm live.c $F/planewindow.c -lm
 $Z -O3 -DPW_K=3 -DPW_TALL=0 -o $P/live/planewindow3-short.wasm live.c $F/planewindow.c -lm      # closed iPhone Duo
 $Z -O3 -DPW_K=3 -DPW_TALL=145 -o $P/live/planewindow3-tall.wasm live.c $F/planewindow.c -lm     # big open screens
-python3 mkpage.py page.html book.js logedit.js $F/page.h                                          # the screen's settings page
-cp live.js book.js logedit.js $P/live/; cp live.html $P/live/index.html; python3 make_site.py
+python3 mkpage.py page.html book.js fun.js logedit.js $F/page.h                                          # the screen's settings page
+cp live.js book.js fun.js logedit.js $P/live/; cp live.html $P/live/index.html; python3 make_site.py

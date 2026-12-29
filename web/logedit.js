@@ -75,6 +75,7 @@ const LogEdit = (el, S) => {
       h += `<li><button type="button" data-i="${i}"><b>${esc(r[2] || '?')} to ${esc(r[3] || '?')}</b><i>${when(r[0])}</i><small>${esc([r[6], r[4], r[1]].filter(Boolean).join(', ') || 'No plane yet')}</small><small>${r[5] ? `${(r[5] / 60) | 0}h ${p2(r[5] % 60)}m` : ''}</small></button></li>`;
     }
     el.innerHTML = `<div class="bt"><button type="button" class="${YES}" data-a="add">Add a flight</button></div>${L.length ? `<ul>${h}</ul>` : '<p class="m">No flights yet. Add one, or bring in a file below.</p>'}${L.length > max ? `<div class="bt"><button type="button" class="${NO}" data-a="more">Show older flights</button></div>` : ''}
+<h3>Fun stuff</h3><p class="m">Pictures to keep, share or print. Open a flight above to make its boarding pass.</p><div class="bt"><button type="button" class="${NO}" data-a="year">Your year</button><button type="button" class="${NO}" data-a="bingo">Spotter bingo</button></div>
 <h3>Backup</h3><p class="m">One file with your flights, every plane you've spotted, your life list and your favourite plane. It works on the phone app and on the screen, so you can move everything from one to the other.</p><div class="bt"><button type="button" class="${NO}" data-a="save">Save a backup</button><button type="button" class="${NO}" data-a="pick">Bring in a file</button></div><div class="bt"><button type="button" class="${NO}" data-a="csv">Export spreadsheets</button></div><p class="m">Bring in a backup, a Flightradar24 export, or your own CSV with Date, From and To columns. Flights you already have won't be added twice.</p><input type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel" aria-label="Pick a backup or spreadsheet" tabindex="-1">`;
     $('ul')?.addEventListener('click', (e) => {
       const b = e.target.closest('button');
@@ -97,6 +98,8 @@ const LogEdit = (el, S) => {
         'Backup saved.',
       );
     });
+    on('year', () => year());
+    on('bingo', bingo);
     on('csv', async () =>
       give(
         Object.entries(Book.toCsv(await all())).map(([n, t]) => [n, t, 'text/csv']),
@@ -186,6 +189,87 @@ const LogEdit = (el, S) => {
     });
   });
 
+  // ---- pictures to keep: your year, the bingo card and boarding passes
+  const show = async (title, draw, file, back, top = '') => {
+    el.innerHTML = `<h3>${title}</h3>${top}<img alt="" style="display:block;width:100%;border-radius:8px;margin:0 0 12px"><div class="bt"><button type="button" class="${YES}" data-a="keep">${S.share ? 'Share or print' : 'Save the picture'}</button>${S.share ? '' : `<button type="button" class="${NO}" data-a="print">Print it</button>`}<button type="button" class="${NO}" data-a="back">Back</button></div>`;
+    const img = $('img');
+    let blob;
+    const paint = async () => {
+      const { canvas, alt } = await draw();
+      blob = await new Promise((r) => canvas.toBlob(r));
+      URL.revokeObjectURL(img.src);
+      img.src = URL.createObjectURL(blob);
+      img.alt = alt;
+    };
+    $('[data-a=back]').onclick = back;
+    $('[data-a=keep]').onclick = act(() => give([[file, blob, 'image/png']], 'Picture saved.'));
+    if (!S.share)
+      $('[data-a=print]').onclick = () => {
+        const f = document.createElement('iframe');
+        f.style.cssText = 'position:fixed;width:0;height:0;border:0';
+        f.srcdoc = `<style>@page{margin:12mm}img{max-width:100%;max-height:95vh}</style><img src="${img.src}">`;
+        f.onload = () => {
+          f.contentWindow.print();
+          setTimeout(() => f.remove(), 60000);
+        };
+        document.body.append(f);
+      };
+    await paint();
+    el.scrollIntoView?.({ block: 'nearest' });
+    return paint;
+  };
+  const year = async (y) => {
+    const B = await all(),
+      Y = Fun.years(B);
+    y ||= Y[0];
+    const s = await Fun.year(B, y, S.km);
+    await show(
+      `Your ${y}`,
+      () => Fun.yearPicture(s),
+      `my-${y}-in-planes.png`,
+      list,
+      Y.length > 1
+        ? `<div class="bt">${Y.slice(0, 6)
+            .map(
+              (v) =>
+                `<button type="button" class="${v === y ? YES : NO}" aria-pressed="${v === y}" data-y="${v}">${v}</button>`,
+            )
+            .join('')}</div>`
+        : '',
+    );
+    for (const b of el.querySelectorAll('[data-y]')) b.onclick = act(() => year(+b.dataset.y));
+  };
+  const bingo = async () => {
+    const c = Fun.bingo(await all(), new Date());
+    await show(
+      'Spotter bingo',
+      () => Fun.bingoPicture(c),
+      `bingo-${c.title.toLowerCase().replace(' ', '-')}.png`,
+      list,
+      `<p class="m">Squares fill in by themselves as planes go over. A new card comes out on the 1st, and everyone gets the same one.</p>`,
+    );
+  };
+  const pass = async (r) => {
+    let who = '';
+    try {
+      who = localStorage.pwPassenger || '';
+    } catch {}
+    const paint = await show(
+      'Boarding pass',
+      () => Fun.passPicture(r, who),
+      `boarding-pass-${r[2]}-${r[3]}-${Book.dash(r[0])}.png`,
+      () => form(r),
+      `<label><span>Name on the pass</span><input maxlength="24" autocomplete="name" value="${esc(who)}"></label>`,
+    );
+    $('input').onchange = act(async (e) => {
+      who = e.target.value.trim();
+      try {
+        localStorage.pwPassenger = who;
+      } catch {}
+      await paint();
+    });
+  };
+
   // ---- one flight
   const form = (r, fresh) => {
     was = fresh ? null : r || null;
@@ -195,7 +279,7 @@ const LogEdit = (el, S) => {
     const box = (n, l, v, x = '') =>
         `<label><span>${l}</span><input name="${n}" value="${esc(v)}" autocomplete="off" autocorrect="off" spellcheck="false" ${x}></label>`,
       U = 'class="up" autocapitalize="characters"';
-    el.innerHTML = `<form novalidate><h3>${was ? 'Change this flight' : 'Add a flight'}</h3><div class="two">${box('n', 'Flight number', r[6], U + ' maxlength="8" placeholder="AC615"')}${box('d', 'Date it left', r[0] ? Book.dash(r[0]) : '', 'type="date"')}</div><p class="m" role="status" data-m></p><div class="two">${box('f', 'From', r[2], U + ' maxlength="3" placeholder="YYZ"')}${box('t', 'To', r[3], U + ' maxlength="3" placeholder="FRA"')}</div><div class="two">${box('r', 'Tail number', r[1], U + ' maxlength="9" placeholder="C-SAMP"')}${box('k', 'Type', r[4], U + ' maxlength="4" placeholder="B789"')}</div><div class="two">${box('h', 'Hours in the air', r[5] ? (r[5] / 60) | 0 : '', 'inputmode="numeric" maxlength="2"')}${box('m', 'Minutes', r[5] ? r[5] % 60 : '', 'inputmode="numeric" maxlength="2"')}</div><div class="bt" data-g hidden><button type="button" class="${NO}"></button></div><div class="bt"><button class="${YES}">${was ? 'Save' : 'Add it'}</button><button type="button" class="${NO}" data-a="no">Cancel</button></div>${was ? `<div class="bt"><button type="button" class="${NO}" data-a="del">Delete this flight</button></div>` : ''}</form>`;
+    el.innerHTML = `<form novalidate><h3>${was ? 'Change this flight' : 'Add a flight'}</h3><div class="two">${box('n', 'Flight number', r[6], U + ' maxlength="8" placeholder="AC615"')}${box('d', 'Date it left', r[0] ? Book.dash(r[0]) : '', 'type="date"')}</div><p class="m" role="status" data-m></p><div class="two">${box('f', 'From', r[2], U + ' maxlength="3" placeholder="YYZ"')}${box('t', 'To', r[3], U + ' maxlength="3" placeholder="FRA"')}</div><div class="two">${box('r', 'Tail number', r[1], U + ' maxlength="9" placeholder="C-SAMP"')}${box('k', 'Type', r[4], U + ' maxlength="4" placeholder="B789"')}</div><div class="two">${box('h', 'Hours in the air', r[5] ? (r[5] / 60) | 0 : '', 'inputmode="numeric" maxlength="2"')}${box('m', 'Minutes', r[5] ? r[5] % 60 : '', 'inputmode="numeric" maxlength="2"')}</div><div class="bt" data-g hidden><button type="button" class="${NO}"></button></div><div class="bt"><button class="${YES}">${was ? 'Save' : 'Add it'}</button><button type="button" class="${NO}" data-a="no">Cancel</button></div>${was && r[2] && r[3] ? `<div class="bt"><button type="button" class="${NO}" data-a="pass">Make a boarding pass</button></div>` : ''}${was ? `<div class="bt"><button type="button" class="${NO}" data-a="del">Delete this flight</button></div>` : ''}</form>`;
     const I = Object.fromEntries([...$('form').elements].filter((x) => x.name).map((x) => [x.name, x]));
     for (const k in I)
       I[k].addEventListener('input', () => {
@@ -206,6 +290,7 @@ const LogEdit = (el, S) => {
     I.r.onchange = act(() => tail(I));
     I.f.onchange = I.t.onchange = act(() => guess(I));
     $('[data-a=no]').onclick = () => (S.back ? S.back() : list());
+    if ($('[data-a=pass]')) $('[data-a=pass]').onclick = act(() => pass(r));
     if (was)
       twice($('[data-a=del]'), 'Tap again to delete it', async () => {
         const B = await all(),

@@ -655,6 +655,14 @@ function PlaneWindow(wasm, opt) {
         CALL.map((f) => f[0]),
         (i) => show(CALL[i]),
       );
+      // the case leans a little toward the mouse
+      if (matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches)
+        addEventListener('pointermove', (e) => {
+          const b = $('win').getBoundingClientRect(),
+            lean = (v) => Math.max(-1, Math.min(1, v)) * 5;
+          $('win').style.setProperty('--ry', lean((e.clientX - b.left - b.width / 2) / 700) + 'deg');
+          $('win').style.setProperty('--rx', lean((b.top + b.height / 2 - e.clientY) / 700) + 'deg');
+        });
       let hr = 0,
         mo = 0;
       const moon = () => {
@@ -663,6 +671,7 @@ function PlaneWindow(wasm, opt) {
         mo ? X.moonat([0, 38, 90, 176][mo], 46, 150) : X.moon((d / 1000) >>> 0, 43.65, -79.38);
         const at = [0, [2, 118], [42, 180], [2, 242], [-40, 0]][hr]; // the sun for the time you picked, or the real one
         if (at) X.sunat(...at);
+        document.documentElement.dataset.theme = hr === 4 ? 'dark' : ''; // pick night and the page turns its lights off too
       }; // the real one over Toronto, or one to look at
       chips(
         'h',

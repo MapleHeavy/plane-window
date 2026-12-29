@@ -12,6 +12,7 @@
     radius: 15,
     refresh: 15,
     alerts: true,
+    chime: false,
     pilot: false,
     shade: 0,
     wx: '',
@@ -1447,6 +1448,37 @@
                       ? '#46e08c'
                       : '';
 
+  // A special plane is close enough to see: blink, buzz if the phone can, and play the cabin chime if it's on
+  let looked = '',
+    audio = null;
+  const chime = () => {
+      audio ||= new (window.AudioContext || window.webkitAudioContext)();
+      audio.resume();
+      [659, 523].forEach((hz, i) => {
+        const o = audio.createOscillator(),
+          g = audio.createGain(),
+          at = audio.currentTime + i * 0.45;
+        o.frequency.value = hz;
+        g.gain.setValueAtTime(0.25, at);
+        g.gain.exponentialRampToValueAtTime(0.001, at + 1.2);
+        o.connect(g).connect(audio.destination);
+        o.start(at);
+        o.stop(at + 1.2);
+      });
+    },
+    lookUp = () => {
+      X.look();
+      $('glass').classList.add('look');
+      setTimeout(() => $('glass').classList.remove('look'), 2400);
+      navigator.vibrate?.([200, 100, 200]);
+      if (cfg.chime && audio) chime();
+    };
+  // phones only allow sound after a touch
+  addEventListener('pointerup', () => {
+    if (!cfg.chime) return;
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+  });
   // what the window should be showing right now
   let seq = 0,
     emptyAt = 0,
@@ -1538,6 +1570,10 @@
           X.update();
           frame(frameOf(f));
         } else if (glowNow && !f.em && !f.flew && !f.fav && f.rare !== 3 && t - liveAt > 14) frame('');
+        if (cfg.alerts && rank(f) >= 1 && f.km <= 10 && looked !== f.hex) {
+          looked = f.hex;
+          lookUp();
+        }
       } else if (force || t - emptyAt > 45 || !shown) {
         const n = !sky.at && t - bootAt < 25 ? 'start' : cfg.quiet;
         if (pageUp !== n || t >= nextPage) {
@@ -1769,9 +1805,16 @@
         } // between looks at the sky, so the two never land in the same second
         if (!cfg.place && t - geoAt > 600) await locate();
         if (!here) continue;
-        if (t >= nextWx) nextWx = now() + ((await weather()) ? 900 : 120);
+        // the next try is set first, so an answer that makes no sense can't hold up the planes
+        if (t >= nextWx) {
+          nextWx = t + 120;
+          if (await weather()) nextWx = now() + 900;
+        }
         if (dark) continue;
-        if (t >= nextMetar) nextMetar = now() + ((await fetchMetar()) ? 600 : 90);
+        if (t >= nextMetar) {
+          nextMetar = t + 90;
+          if (await fetchMetar()) nextMetar = now() + 600;
+        }
         if (now() >= nextSky) {
           const ok = await fetchSky();
           slow = ok ? 0 : Math.min(slow * 2 + 10, 300);
@@ -2046,6 +2089,7 @@
       nextMetar = 0;
     }
     if (k === 'dim') hourAt = 0;
+    if (k === 'chime' && v) chime();
     if (/^(radius|alerts)$/.test(k)) nextSky = 0;
     if (/^(flight|date|time)$/.test(k)) newTrack();
     if (k === 'fav') setFav(v);

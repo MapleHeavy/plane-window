@@ -1,4 +1,4 @@
-// The settings page the screen serves at http://planewindow.local. Made by mkpage.py from page.html, book.js and logedit.js.
+// The settings page the screen serves at http://planewindow.local. Made by mkpage.py from page.html, book.js, fun.js and logedit.js.
 #pragma once
 static const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plane window</title><style>
 :root{color-scheme:light dark;--w:light-dark(#d3d5d6,#23272e);--i:light-dark(#1b1f25,#eceef0);--k:light-dark(#e9eaea,#323841);--e:light-dark(#b3b7ba,#454c57);--m:light-dark(#4b525b,#a9b0b9)}
@@ -23,7 +23,7 @@ button.q{background:var(--w);border-color:var(--e);color:var(--i);font-weight:40
 <section><h2>Sleep and brightness</h2><label><input type="checkbox" name="sleepOn">Turn off overnight</label><div class="r"><label><span>Off at</span><input type="time" name="sleepFrom"></label><label><span>On at</span><input type="time" name="sleepTo"></label></div><label><span>A tap wakes it for</span><select name="wakeMin"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="15">15 minutes</option></select></label>
 <label><span>Shade colour, to match your case</span><select name="shade"><option value="0">Light grey</option><option value="1">Ivory white</option><option value="2">Ash grey</option><option value="3">Charcoal</option></select></label>
 <label><span>Brightness by day</span><input type="range" min="20" max="255" name="bright"></label><label><span>Brightness after dark</span><input type="range" min="5" max="255" name="nightBright"></label></section>
-<section><h2>Special planes</h2><label><input type="checkbox" name="alerts">Emergencies, rare and famous planes, new types and ones you've flown on jump the queue</label></section>
+<section><h2>Special planes</h2><label><input type="checkbox" name="alerts">Emergencies, rare and famous planes, new types and ones you've flown on jump the queue, and the screen blinks when one is close enough to see</label></section>
 <section><h2>If it's sideways</h2><label><input type="checkbox" name="flip">Picture is upside down</label><label><input type="checkbox" name="touchFlip">Taps land on the wrong end</label><label><span>Picture sits off to one side: <b id="nv">0</b></span><input type="range" min="-16" max="16" step="1" name="nudge" oninput="nv.textContent=this.value"></label><p class="m">Slide it, press Save and look at the screen. Stop when the window has the same gap on both sides.</p></section>
 <button>Save</button></form>
 <section><h2>Your logbook</h2><p id="ask" hidden></p><div class="r" id="askb" hidden><button id="ay" type="button">Add it</button><button class="q" id="an" type="button">No</button></div><div id="ed"></div><button class="q" id="clr" type="button">Erase my flights</button></section>
@@ -361,6 +361,364 @@ dash,
 day,
 };
 })();
+const Fun = (() => {
+const MO = 'January February March April May June July August September October November December'.split(
+' ',
+),
+INK = '#1b1f25',
+YEL = '#f2c230',
+FONT = '"Barlow Condensed","Arial Narrow",system-ui,sans-serif';
+const yearOf = (t) => new Date(t * 1000).getFullYear(),
+num = (n) => Math.round(n).toLocaleString('en-CA');
+const years = (B) => {
+const Y = new Set([...B.flights.map((r) => (r[0] / 1e4) | 0), ...B.planes.map((p) => yearOf(p[3]))]);
+if (!Y.size) Y.add(new Date().getFullYear());
+return [...Y].sort((a, b) => b - a);
+};
+const top = (L) => {
+const n = {};
+for (const x of L) if (x) n[x] = (n[x] || 0) + 1;
+return Object.entries(n).sort((a, b) => b[1] - a[1])[0] || ['', 0];
+};
+const year = async (B, y, kmOf) => {
+const F = B.flights.filter((r) => ((r[0] / 1e4) | 0) === y),
+P = B.planes.filter((p) => yearOf(p[3]) === y),
+far = {};
+let km = 0,
+long = ['', 0];
+for (const r of F) {
+if (!r[2] || !r[3] || !kmOf) continue;
+const k = `${r[2]}>${r[3]}`;
+far[k] ??= (await kmOf(r[2], r[3])) || 0;
+km += far[k];
+if (far[k] > long[1]) long = [k, far[k]];
+}
+const reg = P.reduce((a, p) => (p[2] > (a?.[2] || 1) ? p : a), null);
+return {
+y,
+flights: F.length,
+minutes: F.reduce((a, r) => a + r[5], 0),
+km,
+long: long[0],
+airports: new Set(F.flatMap((r) => [r[2], r[3]]).filter(Boolean)).size,
+ride: top(F.map((r) => r[4]))[0],
+planes: P.length,
+types: B.kinds.filter((k) => yearOf(k[3]) === y).length,
+special: P.filter((p) => p[5]).length,
+regular: reg ? reg[0] : '',
+visits: reg ? reg[2] : 0,
+};
+};
+const is = (re) => (c) => c.P.some((p) => re.test(p[1])),
+from = (re) => (c) => c.P.some((p) => re.test(p[0])),
+many = (n) => (c) => c.P.length >= n;
+const EASY = [
+['A 737', is(/^B73|^B3[789]M/)],
+['An A320 or A321', is(/^A32|^A2[01]N/)],
+['A little Cessna', is(/^C1[578]|^C20[68]/)],
+['A helicopter', is(/^(EC|AS\d|B06|B407|B41|B429|A139|A109|R22|R44|R66|S76|H\d\d|BK17|UH|MD5)/)],
+['A plane that is new to you', (c) => c.P.some((p) => p[3] >= c.start)],
+['10 planes', many(10)],
+['50 planes', many(50)],
+['A regular, seen 3 times', (c) => c.P.some((p) => p[2] >= 3)],
+['A tail ending in A', from(/A$/)],
+['A double letter in the tail', from(/([A-Z])\1/)],
+['Two of the same type', (c) => top(c.P.map((p) => p[1]))[1] >= 2],
+[
+'A business jet',
+is(/^(GLF|GL[57]T|GLEX|CL[36]|C25|C5[056]|C68|C700|E5[05]P|LJ|FA|F2TH|H25|BE40|PRM1|HDJT)/),
+],
+['A tail with a 7 or a Z', from(/[7Z]/)],
+];
+const FAIR = [
+['A 787', is(/^B78/)],
+['A 777', is(/^B77/)],
+['An A330', is(/^A33/)],
+['An A220', is(/^BCS/)],
+['An Embraer jet', is(/^E(17|19|29|7)/)],
+['A CRJ', is(/^CRJ/)],
+['A Dash 8 or ATR', is(/^DH8|^AT[47]/)],
+['A 757 or 767', is(/^B7[56]/)],
+['A King Air', is(/^BE(20|30|9L|10)|^B350/)],
+['A Pilatus', is(/^PC/)],
+['A Piper', is(/^P(28|32|46|A)/)],
+['A Cirrus', is(/^SR2|^SF50/)],
+['100 planes', many(100)],
+['A regular, seen 10 times', (c) => c.P.some((p) => p[2] >= 10)],
+['A new type', (c) => c.K.some((k) => k[3] >= c.start)],
+['A Diamond', is(/^D(A|V)\d/)],
+];
+const HARD = [
+['An A350', is(/^A35/)],
+['An A380', is(/^A38/)],
+['A 747', is(/^B74/)],
+['Something rare', (c) => c.P.some((p) => p[5])],
+['One you have flown on', (c) => c.P.some((p) => c.F.some((r) => r[1] === p[0]))],
+['One from the UK', from(/^G-/)],
+['One from Germany', from(/^D-/)],
+['One from France', from(/^F-/)],
+['One from Ireland', from(/^EI-/)],
+['One from Mexico', from(/^X[ABC]-/)],
+['One from Japan', from(/^JA/)],
+['One from the Emirates', from(/^A6-/)],
+['A big military plane', is(/^(C17|C130|C30J|A400|K35R|C5M|E3|P8|KC|VC)/)],
+['250 planes', many(250)],
+['A flight of your own', (c) => c.F.some((r) => ((r[0] / 100) | 0) === c.ym)],
+];
+const bingo = (B, now) => {
+const ym = now.getFullYear() * 100 + now.getMonth() + 1,
+start = new Date(now.getFullYear(), now.getMonth(), 1) / 1000;
+let seed = ym;
+const roll = (n) => {
+seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0;
+return (((seed ^ (seed >>> 13)) >>> 0) % 65521) % n;
+};
+const mix = (L) => {
+L = [...L];
+for (let i = L.length - 1; i > 0; i--) {
+const j = roll(i + 1);
+[L[i], L[j]] = [L[j], L[i]];
+}
+return L;
+};
+const c = { P: B.planes.filter((p) => p[4] >= start), K: B.kinds, F: B.flights, start, ym };
+const cells = mix([...mix(EASY).slice(0, 9), ...mix(FAIR).slice(0, 10), ...mix(HARD).slice(0, 5)]).map(
+([name, f]) => ({ name, done: !!f(c) }),
+);
+cells.splice(12, 0, { name: 'Look up', done: true });
+const five = [0, 1, 2, 3, 4],
+L = [
+...five.map((r) => five.map((k) => r * 5 + k)),
+...five.map((k) => five.map((r) => r * 5 + k)),
+five.map((i) => i * 6),
+five.map((i) => 4 + i * 4),
+].filter((l) => l.every((i) => cells[i].done));
+return {
+title: `${MO[now.getMonth()]} ${now.getFullYear()}`,
+cells,
+lines: L,
+got: cells.filter((x) => x.done).length - 1,
+};
+};
+const sheet = async (w, h) => {
+const canvas = document.createElement('canvas'),
+g = canvas.getContext('2d');
+canvas.width = w;
+canvas.height = h;
+await Promise.all(
+['500', '600'].map((k) => document.fonts.load(`${k} 40px "Barlow Condensed"`).catch(() => {})),
+);
+g.textBaseline = 'alphabetic';
+return { canvas, g };
+};
+const text = (g, s, x, y, size, colour, align = 'left', max) => {
+g.font = `600 ${size}px ${FONT}`;
+g.fillStyle = colour;
+g.textAlign = align;
+g.fillText(s, x, y, max);
+};
+const box = (g, x, y, w, h, r, colour) => {
+g.fillStyle = colour;
+g.beginPath();
+g.roundRect(x, y, w, h, r);
+g.fill();
+};
+const flaps = (g, s, x, y, w, h, n, colour, right) => {
+s = s.toUpperCase().slice(0, n);
+s = right ? s.padStart(n) : s.padEnd(n);
+for (let i = 0; i < n; i++) {
+const X = x + i * w;
+box(g, X + 2, y, w - 4, h, 5, '#1f2023');
+box(g, X + 2, y, w - 4, h / 2, 5, '#27282b');
+if (s[i] !== ' ') text(g, s[i], X + w / 2, y + h * 0.83, h * 0.92, colour, 'center', w - 8);
+g.fillStyle = '#0b0b0c';
+g.fillRect(X + 2, y + h / 2 - 1, w - 4, 2);
+}
+};
+const plane = (g, x, y, k, colour, turn = 0) => {
+g.save();
+g.translate(x, y);
+g.rotate(turn);
+g.scale(k, k);
+g.fillStyle = colour;
+g.fill(
+new Path2D(
+'M30 0C30-2 26-3.4 20-3.4L8-3.4-6-24-11-24-4-3.4-17-3.4-22-10-26-10-23 0-26 10-22 10-17 3.4-4 3.4-11 24-6 24 8 3.4 20 3.4C26 3.4 30 2 30 0Z',
+),
+);
+g.restore();
+};
+const yearPicture = async (s) => {
+const { canvas, g } = await sheet(1080, 1350),
+sky = g.createLinearGradient(0, 0, 0, 430);
+[
+[0, '#1d4f9e'],
+[0.6, '#5aa0dc'],
+[1, '#d6eaf6'],
+].forEach((c) => sky.addColorStop(...c));
+g.fillStyle = sky;
+g.fillRect(0, 0, 1080, 430);
+g.strokeStyle = 'rgba(255,255,255,.75)';
+g.lineWidth = 5;
+for (const d of [-9, 9]) {
+g.beginPath();
+g.moveTo(-20, 330 + d);
+g.quadraticCurveTo(430, 330 + d, 800, 150 + d);
+g.stroke();
+}
+plane(g, 850, 126, 3.6, '#fff', -0.45);
+text(g, 'My year in planes', 60, 110, 64, '#fff');
+g.fillStyle = '#0d0d0e';
+g.fillRect(0, 430, 1080, 920);
+flaps(g, String(s.y), 60, 200, 104, 150, 4, '#f3f1ea');
+const R = [
+['Flights I took', s.flights && num(s.flights)],
+['Time in the air', s.minutes && `${num(s.minutes / 60)} HR`],
+['Distance flown', s.km && `${num(s.km)} KM`],
+['Longest flight', s.long],
+['Airports', s.airports],
+['Type I flew most', s.ride],
+['New planes spotted', s.planes && num(s.planes)],
+['New types', s.types],
+['Rare ones', s.special],
+['Came by most', s.regular],
+].filter((r) => r[1]);
+if (!R.length) R.push(['Nothing yet', 'LOOK UP']);
+const step = Math.min(82, 780 / R.length);
+R.forEach(([l, v], i) => {
+const y = 484 + i * step;
+text(g, l, 60, y + 46, 42, '#c9cbce', 'left', 375);
+flaps(g, String(v), 1020 - 11 * 52, y, 52, 64, 11, i % 2 ? '#f3f1ea' : YEL, true);
+});
+text(g, 'planewindow.app', 540, 1322, 30, '#8b8f95', 'center');
+return { canvas, alt: `My ${s.y} in planes. ` + R.map((r) => r.join(': ')).join('. ') };
+};
+const wrap = (g, s, w) => {
+const L = [''];
+for (const t of s.split(' ')) {
+const n = L.at(-1) ? `${L.at(-1)} ${t}` : t;
+if (g.measureText(n).width > w && L.at(-1)) L.push(t);
+else L[L.length - 1] = n;
+}
+return L;
+};
+const bingoPicture = async (c) => {
+const { canvas, g } = await sheet(1080, 1350),
+S = 192,
+X = 60,
+Y = 270,
+n = c.lines.length;
+g.fillStyle = '#efece4';
+g.fillRect(0, 0, 1080, 1350);
+text(g, 'Spotter bingo', 60, 118, 92, INK);
+text(g, c.title, 60, 188, 46, '#5b5f66');
+flaps(g, String(c.got), 1020 - 3 * 62, 58, 62, 84, 3, YEL, true);
+text(g, 'of 24 spotted', 1020, 190, 36, '#5b5f66', 'right');
+c.cells.forEach((q, i) => {
+const x = X + (i % 5) * S,
+y = Y + ((i / 5) | 0) * S;
+box(g, x + 5, y + 5, S - 10, S - 10, 14, q.done ? YEL : '#fff');
+g.font = `600 34px ${FONT}`;
+const L = wrap(g, q.name, S - 34);
+L.forEach((t, k) =>
+text(
+g,
+t,
+x + S / 2,
+y + S / 2 + 12 + (k - (L.length - 1) / 2) * 36 - (q.done ? 14 : 0),
+34,
+INK,
+'center',
+S - 24,
+),
+);
+if (q.done) plane(g, x + S / 2, y + S - 32, 0.72, INK);
+});
+g.strokeStyle = 'rgba(27,31,37,.8)';
+g.lineWidth = 8;
+g.lineCap = 'round';
+for (const l of c.lines) {
+const at = (i) => [X + (i % 5) * S + S / 2, Y + ((i / 5) | 0) * S + S / 2];
+g.beginPath();
+g.moveTo(...at(l[0]));
+g.lineTo(...at(l[4]));
+g.stroke();
+}
+text(g, n ? `Bingo! ${n} line${n > 1 ? 's' : ''}` : 'No line yet', 60, 1302, 42, INK);
+text(g, 'planewindow.app', 1020, 1302, 30, '#5b5f66', 'right');
+return {
+canvas,
+alt: `Bingo card for ${c.title}. Spotted: ${c.cells
+.filter((q) => q.done)
+.map((q) => q.name)
+.join(', ')}. Still to find: ${c.cells
+.filter((q) => !q.done)
+.map((q) => q.name)
+.join(', ')}.`,
+};
+};
+const passPicture = async (r, who) => {
+const { canvas, g } = await sheet(1900, 800),
+[d, tail, a, b, type, mins, no] = r,
+when = `${d % 100} ${MO[(((d / 100) | 0) % 100) - 1].slice(0, 3)} ${(d / 1e4) | 0}`,
+cut = 1380;
+g.beginPath();
+g.roundRect(0, 0, 1900, 800, 34);
+g.clip();
+g.fillStyle = '#f7f4ec';
+g.fillRect(0, 0, 1900, 800);
+g.fillStyle = YEL;
+g.fillRect(0, 0, 1900, 120);
+text(g, 'Boarding pass', 60, 84, 68, INK);
+text(g, 'Souvenir', cut - 60, 80, 46, INK, 'right');
+text(g, no || `${a} to ${b}`, cut + 50, 84, 60, INK, 'left', 420);
+g.fillStyle = '#0d0d0e';
+g.fillRect(0, 120, cut, 300);
+flaps(g, a, 60, 180, 118, 180, 3, '#f3f1ea');
+flaps(g, b, cut - 60 - 354, 180, 118, 180, 3, '#f3f1ea');
+g.strokeStyle = YEL;
+g.lineWidth = 6;
+g.setLineDash([4, 18]);
+g.lineCap = 'round';
+g.beginPath();
+g.moveTo(460, 330);
+g.quadraticCurveTo(cut / 2, 160, cut - 460, 330);
+g.stroke();
+plane(g, cut / 2, 243, 2.2, YEL);
+const put = (l, v, x, y, w) => {
+text(g, l, x, y, 32, '#5b5f66');
+text(g, v || '-', x, y + 62, 62, INK, 'left', w);
+};
+put('Passenger', who, 60, 490, 740);
+put('Date', when, 860, 490, 460);
+put('Flight', no, 60, 640, 300);
+put('Aircraft', type, 400, 640, 220);
+put('Tail', tail, 660, 640, 320);
+put(
+'Time in the air',
+mins ? `${(mins / 60) | 0}h ${String(mins % 60).padStart(2, '0')}m` : '',
+1020,
+640,
+320,
+);
+put('Passenger', who, cut + 50, 190, 420);
+put('From', a, cut + 50, 330, 180);
+put('To', b, cut + 270, 330, 180);
+put('Date', when, cut + 50, 470, 420);
+put('Tail', tail, cut + 50, 610, 420);
+text(g, 'planewindow.app', 60, 774, 28, '#5b5f66');
+text(g, 'A keepsake. Not valid for travel.', cut - 60, 774, 28, '#5b5f66', 'right');
+g.strokeStyle = '#9b978b';
+g.lineWidth = 4;
+g.setLineDash([2, 14]);
+g.beginPath();
+g.moveTo(cut, 10);
+g.lineTo(cut, 790);
+g.stroke();
+return { canvas, alt: `Souvenir boarding pass, ${no} ${a} to ${b}, ${when}${who ? `, ${who}` : ''}` };
+};
+return { years, year, bingo, yearPicture, bingoPicture, passPicture };
+})();
 const LogEdit = (el, S) => {
 const MO = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
 YES = S.yes || 'k y',
@@ -434,6 +792,7 @@ if (y !== yr) h += `<li class="yr">${(yr = y)}</li>`;
 h += `<li><button type="button" data-i="${i}"><b>${esc(r[2] || '?')} to ${esc(r[3] || '?')}</b><i>${when(r[0])}</i><small>${esc([r[6], r[4], r[1]].filter(Boolean).join(', ') || 'No plane yet')}</small><small>${r[5] ? `${(r[5] / 60) | 0}h ${p2(r[5] % 60)}m` : ''}</small></button></li>`;
 }
 el.innerHTML = `<div class="bt"><button type="button" class="${YES}" data-a="add">Add a flight</button></div>${L.length ? `<ul>${h}</ul>` : '<p class="m">No flights yet. Add one, or bring in a file below.</p>'}${L.length > max ? `<div class="bt"><button type="button" class="${NO}" data-a="more">Show older flights</button></div>` : ''}
+<h3>Fun stuff</h3><p class="m">Pictures to keep, share or print. Open a flight above to make its boarding pass.</p><div class="bt"><button type="button" class="${NO}" data-a="year">Your year</button><button type="button" class="${NO}" data-a="bingo">Spotter bingo</button></div>
 <h3>Backup</h3><p class="m">One file with your flights, every plane you've spotted, your life list and your favourite plane. It works on the phone app and on the screen, so you can move everything from one to the other.</p><div class="bt"><button type="button" class="${NO}" data-a="save">Save a backup</button><button type="button" class="${NO}" data-a="pick">Bring in a file</button></div><div class="bt"><button type="button" class="${NO}" data-a="csv">Export spreadsheets</button></div><p class="m">Bring in a backup, a Flightradar24 export, or your own CSV with Date, From and To columns. Flights you already have won't be added twice.</p><input type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel" aria-label="Pick a backup or spreadsheet" tabindex="-1">`;
 $('ul')?.addEventListener('click', (e) => {
 const b = e.target.closest('button');
@@ -456,6 +815,8 @@ await give(
 'Backup saved.',
 );
 });
+on('year', () => year());
+on('bingo', bingo);
 on('csv', async () =>
 give(
 Object.entries(Book.toCsv(await all())).map(([n, t]) => [n, t, 'text/csv']),
@@ -543,6 +904,85 @@ await list();
 say(`Restored ${plural(held.flights.length, 'flight')}.`);
 });
 });
+const show = async (title, draw, file, back, top = '') => {
+el.innerHTML = `<h3>${title}</h3>${top}<img alt="" style="display:block;width:100%;border-radius:8px;margin:0 0 12px"><div class="bt"><button type="button" class="${YES}" data-a="keep">${S.share ? 'Share or print' : 'Save the picture'}</button>${S.share ? '' : `<button type="button" class="${NO}" data-a="print">Print it</button>`}<button type="button" class="${NO}" data-a="back">Back</button></div>`;
+const img = $('img');
+let blob;
+const paint = async () => {
+const { canvas, alt } = await draw();
+blob = await new Promise((r) => canvas.toBlob(r));
+URL.revokeObjectURL(img.src);
+img.src = URL.createObjectURL(blob);
+img.alt = alt;
+};
+$('[data-a=back]').onclick = back;
+$('[data-a=keep]').onclick = act(() => give([[file, blob, 'image/png']], 'Picture saved.'));
+if (!S.share)
+$('[data-a=print]').onclick = () => {
+const f = document.createElement('iframe');
+f.style.cssText = 'position:fixed;width:0;height:0;border:0';
+f.srcdoc = `<style>@page{margin:12mm}img{max-width:100%;max-height:95vh}</style><img src="${img.src}">`;
+f.onload = () => {
+f.contentWindow.print();
+setTimeout(() => f.remove(), 60000);
+};
+document.body.append(f);
+};
+await paint();
+el.scrollIntoView?.({ block: 'nearest' });
+return paint;
+};
+const year = async (y) => {
+const B = await all(),
+Y = Fun.years(B);
+y ||= Y[0];
+const s = await Fun.year(B, y, S.km);
+await show(
+`Your ${y}`,
+() => Fun.yearPicture(s),
+`my-${y}-in-planes.png`,
+list,
+Y.length > 1
+? `<div class="bt">${Y.slice(0, 6)
+.map(
+(v) =>
+`<button type="button" class="${v === y ? YES : NO}" aria-pressed="${v === y}" data-y="${v}">${v}</button>`,
+)
+.join('')}</div>`
+: '',
+);
+for (const b of el.querySelectorAll('[data-y]')) b.onclick = act(() => year(+b.dataset.y));
+};
+const bingo = async () => {
+const c = Fun.bingo(await all(), new Date());
+await show(
+'Spotter bingo',
+() => Fun.bingoPicture(c),
+`bingo-${c.title.toLowerCase().replace(' ', '-')}.png`,
+list,
+`<p class="m">Squares fill in by themselves as planes go over. A new card comes out on the 1st, and everyone gets the same one.</p>`,
+);
+};
+const pass = async (r) => {
+let who = '';
+try {
+who = localStorage.pwPassenger || '';
+} catch {}
+const paint = await show(
+'Boarding pass',
+() => Fun.passPicture(r, who),
+`boarding-pass-${r[2]}-${r[3]}-${Book.dash(r[0])}.png`,
+() => form(r),
+`<label><span>Name on the pass</span><input maxlength="24" autocomplete="name" value="${esc(who)}"></label>`,
+);
+$('input').onchange = act(async (e) => {
+who = e.target.value.trim();
+try {
+localStorage.pwPassenger = who;
+} catch {}
+await paint();
+});
+};
 const form = (r, fresh) => {
 was = fresh ? null : r || null;
 auto = {};
@@ -551,7 +991,7 @@ r = r || [0, '', '', '', '', 0, ''];
 const box = (n, l, v, x = '') =>
 `<label><span>${l}</span><input name="${n}" value="${esc(v)}" autocomplete="off" autocorrect="off" spellcheck="false" ${x}></label>`,
 U = 'class="up" autocapitalize="characters"';
-el.innerHTML = `<form novalidate><h3>${was ? 'Change this flight' : 'Add a flight'}</h3><div class="two">${box('n', 'Flight number', r[6], U + ' maxlength="8" placeholder="AC615"')}${box('d', 'Date it left', r[0] ? Book.dash(r[0]) : '', 'type="date"')}</div><p class="m" role="status" data-m></p><div class="two">${box('f', 'From', r[2], U + ' maxlength="3" placeholder="YYZ"')}${box('t', 'To', r[3], U + ' maxlength="3" placeholder="FRA"')}</div><div class="two">${box('r', 'Tail number', r[1], U + ' maxlength="9" placeholder="C-SAMP"')}${box('k', 'Type', r[4], U + ' maxlength="4" placeholder="B789"')}</div><div class="two">${box('h', 'Hours in the air', r[5] ? (r[5] / 60) | 0 : '', 'inputmode="numeric" maxlength="2"')}${box('m', 'Minutes', r[5] ? r[5] % 60 : '', 'inputmode="numeric" maxlength="2"')}</div><div class="bt" data-g hidden><button type="button" class="${NO}"></button></div><div class="bt"><button class="${YES}">${was ? 'Save' : 'Add it'}</button><button type="button" class="${NO}" data-a="no">Cancel</button></div>${was ? `<div class="bt"><button type="button" class="${NO}" data-a="del">Delete this flight</button></div>` : ''}</form>`;
+el.innerHTML = `<form novalidate><h3>${was ? 'Change this flight' : 'Add a flight'}</h3><div class="two">${box('n', 'Flight number', r[6], U + ' maxlength="8" placeholder="AC615"')}${box('d', 'Date it left', r[0] ? Book.dash(r[0]) : '', 'type="date"')}</div><p class="m" role="status" data-m></p><div class="two">${box('f', 'From', r[2], U + ' maxlength="3" placeholder="YYZ"')}${box('t', 'To', r[3], U + ' maxlength="3" placeholder="FRA"')}</div><div class="two">${box('r', 'Tail number', r[1], U + ' maxlength="9" placeholder="C-SAMP"')}${box('k', 'Type', r[4], U + ' maxlength="4" placeholder="B789"')}</div><div class="two">${box('h', 'Hours in the air', r[5] ? (r[5] / 60) | 0 : '', 'inputmode="numeric" maxlength="2"')}${box('m', 'Minutes', r[5] ? r[5] % 60 : '', 'inputmode="numeric" maxlength="2"')}</div><div class="bt" data-g hidden><button type="button" class="${NO}"></button></div><div class="bt"><button class="${YES}">${was ? 'Save' : 'Add it'}</button><button type="button" class="${NO}" data-a="no">Cancel</button></div>${was && r[2] && r[3] ? `<div class="bt"><button type="button" class="${NO}" data-a="pass">Make a boarding pass</button></div>` : ''}${was ? `<div class="bt"><button type="button" class="${NO}" data-a="del">Delete this flight</button></div>` : ''}</form>`;
 const I = Object.fromEntries([...$('form').elements].filter((x) => x.name).map((x) => [x.name, x]));
 for (const k in I)
 I[k].addEventListener('input', () => {
@@ -562,6 +1002,7 @@ I.n.onchange = I.d.onchange = act(() => find(I));
 I.r.onchange = act(() => tail(I));
 I.f.onchange = I.t.onchange = act(() => guess(I));
 $('[data-a=no]').onclick = () => (S.back ? S.back() : list());
+if ($('[data-a=pass]')) $('[data-a=pass]').onclick = act(() => pass(r));
 if (was)
 twice($('[data-a=del]'), 'Tap again to delete it', async () => {
 const B = await all(),

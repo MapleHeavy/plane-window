@@ -21,13 +21,14 @@ button.q{background:var(--w);border-color:var(--e);color:var(--i);font-weight:40
 <section><h2>Sleep and brightness</h2><label><input type="checkbox" name="sleepOn">Turn off overnight</label><div class="r"><label><span>Off at</span><input type="time" name="sleepFrom"></label><label><span>On at</span><input type="time" name="sleepTo"></label></div><label><span>A tap wakes it for</span><select name="wakeMin"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="15">15 minutes</option></select></label>
 <label><span>Shade colour, to match your case</span><select name="shade"><option value="0">Light grey</option><option value="1">Ivory white</option><option value="2">Ash grey</option><option value="3">Charcoal</option></select></label>
 <label><span>Brightness by day</span><input type="range" min="20" max="255" name="bright"></label><label><span>Brightness after dark</span><input type="range" min="5" max="255" name="nightBright"></label></section>
-<section><h2>Special planes</h2><label><input type="checkbox" name="alerts">Emergencies, rare and famous planes, new types and ones you've flown on jump the queue</label></section>
+<section><h2>Special planes</h2><label><input type="checkbox" name="alerts">Emergencies, rare and famous planes, new types and ones you've flown on jump the queue, and the screen blinks when one is close enough to see</label></section>
 <section><h2>If it's sideways</h2><label><input type="checkbox" name="flip">Picture is upside down</label><label><input type="checkbox" name="touchFlip">Taps land on the wrong end</label><label><span>Picture sits off to one side: <b id="nv">0</b></span><input type="range" min="-16" max="16" step="1" name="nudge" oninput="nv.textContent=this.value"></label><p class="m">Slide it, press Save and look at the screen. Stop when the window has the same gap on both sides.</p></section>
 <button>Save</button></form>
 <section><h2>Your logbook</h2><p id="ask" hidden></p><div class="r" id="askb" hidden><button id="ay" type="button">Add it</button><button class="q" id="an" type="button">No</button></div><div id="ed"></div><button class="q" id="clr" type="button">Erase my flights</button></section>
 <section><h2>Wi-Fi</h2><p class="m" id="wf"></p><button class="q" data-c="wifi">Change Wi-Fi network</button></section>
 <p class="m">Flight data: adsb.fi and adsb.lol. Routes: adsbdb.com. Weather: open-meteo.com. Airport reports: aviationweather.gov. All free for personal use.</p></main><div id="t" role="status"></div>
 <script>@@BOOK@@
+@@FUN@@
 @@EDIT@@
 {const $=s=>document.querySelector(s),say=m=>{const t=$('#t');t.textContent=m;t.classList.add('on');clearTimeout(say.k);say.k=setTimeout(()=>t.classList.remove('on'),3500)};
 const hm=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),mh=s=>{const[a,b]=s.split(':');return a*60+ +b},F=$('#f');let C={};

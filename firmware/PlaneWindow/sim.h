@@ -148,6 +148,7 @@ static void simConfigTime(long, int, const char *, const char *) {
 } // 23 Dec 2026, 13:30 in Toronto
 
 static volatile int simCase = 0;
+static volatile bool simNear = false; // brings the Nomadic plane close enough to see
 static int simGets = 0;
 static int simGet(const char *url, String &out);
 #define TRACK_HURRY 15
