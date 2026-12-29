@@ -27,6 +27,7 @@ X("tick")int tick(uint32_t ms,int all){static float was;pw_tick(ms);int d=pw_dir
   for(int i=0;i<n;i++){uint32_t c=fb[i];if(shut>0){int y=i/PW_W;c=pw_shade_over((uint16_t)c,i%PW_W,flat&&y>=PW_SKY?y-PW_SKY:y);}uint32_t r=c>>11,g=c>>5&63,b=c&31;rgba[i]=0xff000000u|(b<<3|b>>2)<<16|(g<<2|g>>4)<<8|(r<<3|r>>2);}return d;}
 X("pixels")uint32_t*pixels(void){return rgba;}
 X("rarity")int rarity(void){f.rare=pw_rarity(&f);return f.rare;}
+X("fixtype")const char*fixtype(void){pw_fix_type(&f);return f.type;}
 X("tname")const char*tname(void){return pw_type_name(f.type);}
 X("tsize")int tsize(void){return pw_size(f.type);}
 X("icao")const char*icao(void){air[0]=0;pw_airline(f.callsign,air);air[4]=0;return air;}
