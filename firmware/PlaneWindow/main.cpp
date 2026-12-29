@@ -66,13 +66,15 @@ static void both(void (*fn)(int)) {
 static float shadePos = 0; // the window shade: 0 up, 1 all the way down
 
 static void push(const uint16_t *src, int y0, int rows) { // src starts at the picture's row 0
-  const int per = 2000 / rows, w = PW_W;
+  const int w = PW_W;
   const int c0 = max(0, -cfg.nudge), wide = w; // nudged one way the picture starts further along the panel,
                                                // the other way its first columns fall off the edge
   lcd.setAddrWindow(cfg.flip ? PW_H - y0 - rows : y0, max(0, cfg.nudge), rows, wide - c0);
-  for (int done = c0; done < wide; done += per) {
-    int cols = min(per, wide - done), n = 0;
-    for (int c = done; c < done + cols; c++) {
+  for (int done = c0, end; done < wide; done = end) {
+    end =
+        min(done / 16 * 16 + 16, wide); // slow memory comes 16 pixels at a time, so use up each lot in one go
+    int n = 0;
+    for (int c = done; c < end; c++) {
       int px = cfg.flip ? c : w - 1 - c;
       const uint16_t *s = src + (cfg.flip ? y0 + rows - 1 : y0) * w + px;
       int step = cfg.flip ? -w : w;
@@ -113,7 +115,7 @@ static void light(int v) {
 }
 
 // ---- boards that aren't a plane ------------------------------------------------------------------
-enum { LIVE, CLOCK, AIRPORT, RECAP, LOGBOOK, TRIP, TRACK, FAV, SIGN, LISTVIEW };
+enum { LIVE, CLOCK, AIRPORT, RECAP, LOGBOOK, TRIP, TRACK, FAV, SIGN, LISTVIEW, FAVMAP };
 
 enum { BOARDS = LISTVIEW };
 
@@ -852,7 +854,7 @@ static void sortBy(int col) {
 }
 
 static bool paper() {
-  return mode == LISTVIEW || mode == LOGBOOK;
+  return mode == LISTVIEW || mode == LOGBOOK || mode == FAVMAP;
 } // pages that cover the whole screen
 
 static void go(int m) {
@@ -880,6 +882,25 @@ static void openList() {
   modeSince = millis();
 }
 
+static uint32_t mapSeen = 0, mapAt = 0; // the sighting it shows, and when it was drawn
+
+static bool openFavMap() { // false if it's never been seen, so there's nowhere to point
+  xSemaphoreTake(lock, portMAX_DELAY);
+  PwFav v = fav;
+  xSemaphoreGive(lock);
+  if (!v.seen || !timeOk) {
+    return false;
+  }
+  if (mode != FAVMAP) {
+    modeSince = millis();
+  }
+  mode = FAVMAP;
+  mapSeen = v.seen;
+  mapAt = millis();
+  pw_fav_map(&v, time(nullptr));
+  return true;
+}
+
 static char pinned[8] = "";
 static uint32_t pinnedAt = 0; // a plane picked from the list stays up for a minute
 
@@ -896,6 +917,10 @@ static void tap(int x, int y) {
       PwFlight f = view[i].f;
       pw_show(&f);
     }
+    return;
+  }
+  if (mode == FAVMAP) {
+    go(FAV);
     return;
   }
   if (mode == LOGBOOK) {
@@ -919,14 +944,14 @@ static void tap(int x, int y) {
     pw_zoom();
   } else if (mode == AIRPORT && !eggOn() && (eggUntil = (millis() + 15000) | 1, eggOn())) {
     pageUp = false;
-  } else {
+  } else if (mode != FAV || !openFavMap()) {
     eggUntil = 0;
     openList();
   } // a second tap puts the weather back and opens the list
 }
 
 static void swipe(int dir) {
-  int m = mode == LISTVIEW ? LIVE : mode;
+  int m = mode == LISTVIEW ? LIVE : mode == FAVMAP ? FAV : mode;
   do {
     m = (m + dir + BOARDS) % BOARDS;
   } while ((m == TRACK && !cfg.trackFlight[0]) || (m == FAV && !cfg.fav[0]));
@@ -1149,7 +1174,7 @@ static void netLoop(void *) {
         xSemaphoreTake(lock, portMAX_DELAY);
         int w = pw_fav_wait(&fav, time(nullptr));
         xSemaphoreGive(lock);
-        if (mode == FAV && !asleep) {
+        if ((mode == FAV || mode == FAVMAP) && !asleep) {
           w = min(w, 60);
         }
         nextFav = millis() + (ok ? w * 1000UL : 60000UL) / FAV_HURRY;
@@ -1185,13 +1210,13 @@ void setup() {
   utcOff = cfg.utc;
   storeBegin();
   flownLoad();
-  fb = (uint16_t *)heap_caps_calloc(PW_W * PW_H, 2, MALLOC_CAP_SPIRAM);
+  fb = (uint16_t *)heap_caps_aligned_calloc(32, PW_W * PW_H, 2, MALLOC_CAP_SPIRAM);
   void *work = heap_caps_malloc(PW_WORK_BYTES, MALLOC_CAP_SPIRAM);
   scan = (Plane *)heap_caps_calloc(MAXP, sizeof(Plane), MALLOC_CAP_SPIRAM);
   view = (Plane *)heap_caps_calloc(MAXP, sizeof(Plane), MALLOC_CAP_SPIRAM);
   routes = (Route *)heap_caps_calloc(MAXR, sizeof(Route), MALLOC_CAP_SPIRAM);
   logIdx = (uint16_t *)heap_caps_calloc(MAXS, 2, MALLOC_CAP_SPIRAM);
-  strip = (uint16_t *)heap_caps_malloc(4000, MALLOC_CAP_DMA);
+  strip = (uint16_t *)heap_caps_malloc(16 * PW_SKY * 2, MALLOC_CAP_DMA);
   lcd.begin(DISPLAY_CYD_543);
   lcd.setRotation(0);
   light(0);
@@ -1424,6 +1449,12 @@ void loop() {
       if ((int32_t)(now - modeSince) > 30000) {
         go(LIVE);
       }
+    } else if (mode == FAVMAP) {
+      if (!cfg.fav[0] || (int32_t)(now - modeSince) > 120000) {
+        go(FAV);
+      } else if (fav.seen != mapSeen || (int32_t)(now - mapAt) > 60000) {
+        openFavMap();
+      }
     } else if (mode == LOGBOOK) {
       if (!logUp) {
         openLog(logTab, -1);
@@ -1464,7 +1495,11 @@ draw:
   if (shadePos > 0) {
     shaded = true;
   }
+  static uint32_t drawing = 0, sending = 0; // microseconds, for the log
+  uint32_t t0 = micros();
   pw_tick(now);
+  uint32_t t1 = micros();
+  drawing += t1 - t0;
   int d = pw_dirty();
   bool all = shaded;
   if (shaded) {
@@ -1487,10 +1522,12 @@ draw:
     boardAt = now;
     pushBoard(all);
   }
+  sending += micros() - t1;
   frames++;
   if (now - fpsAt >= 10000) {
-    Serial.printf("[draw] %.1f frames a second\n", frames * 1000.f / (now - fpsAt));
-    frames = 0;
+    Serial.printf("[draw] %.1f frames a second, %.1f ms to draw and %.1f to send\n",
+                  frames * 1000.f / (now - fpsAt), drawing / 1000.f / frames, sending / 1000.f / frames);
+    frames = drawing = sending = 0;
     fpsAt = now;
   }
   uint32_t took = millis() - now;

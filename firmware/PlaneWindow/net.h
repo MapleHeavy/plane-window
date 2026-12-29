@@ -1087,6 +1087,7 @@ static bool fetchFav() { // false means try again soon
     pw_fix_type(&f);
     f.alt_ft = air ? o["alt_baro"].as<int>() : 0;
     f.kts = (int)lroundf(gs);
+    f.heading = (int)(o["track"] | 0.0f);
     break;
   }
   xSemaphoreTake(lock, portMAX_DELAY);

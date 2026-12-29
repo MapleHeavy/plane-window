@@ -951,7 +951,7 @@
       cs = (o.flight || '').trim().toUpperCase() || reg,
       t = realType(o.t, reg, cs);
     favIn();
-    stage({ cs, t, r: reg, alt: air ? o.alt_baro : 0, kts: Math.round(gs) });
+    stage({ cs, t, r: reg, alt: air ? o.alt_baro : 0, kts: Math.round(gs), hdg: o.track | 0 });
     const ev = X.favlook(1, air ? 1 : 0, o.lat, o.lon, n);
     favOut();
     if (ev) favEvent();
@@ -1241,6 +1241,29 @@
       }
     });
   };
+  let mapSeen = 0; // the sighting the map shows
+  const openFavMap = async () => {
+    try {
+      await needPaper();
+    } catch {
+      return;
+    }
+    if ((paper && paper !== 'map') || mode !== 'fav') return;
+    if (!paper) modeAt = now();
+    paper = 'map';
+    sizes();
+    mapSeen = favGet().seen;
+    using(leafs(), () => {
+      favIn();
+      X.pilot(cfg.pilot ? 1 : 0);
+      X.favmap(now() >>> 0);
+      if (side) {
+        X.tick(performance.now() | 0, 1);
+        gb.putImageData(image(480), 0, 0);
+      }
+    });
+    if (!side) redraw = true;
+  };
   // What each column sorts by, and which ones start at the newest or biggest. It remembers the last one you picked for each section.
   const COLS = [
       [(r) => r[0], (r) => r[4], (r) => r[1], (r) => r[2], (r) => r[3], (r) => r[5]],
@@ -1486,7 +1509,12 @@
     } // the star only shows with a plane that has a tail to remember
     if (mode === 'logbook' && !paper) return; // still opening
     if (paper) {
-      if (t - modeAt > (paper === 'log' ? 180 : 30)) {
+      if (paper === 'map' && (!cfg.fav || t - modeAt > 120)) {
+        unlist();
+        pageUp = '';
+      } else if (paper === 'map') {
+        if (favGet().seen !== mapSeen) openFavMap();
+      } else if (t - modeAt > (paper === 'log' ? 180 : 30)) {
         const was = paper;
         unlist();
         if (was === 'log') {
@@ -1623,7 +1651,7 @@
     new ImageData(new Uint8ClampedArray(X.memory.buffer, X.pixels(), W * K * h * K * 4), W * K, h * K);
   const sizes = () => {
     const spread = side && paper === 'log',
-      page = side && paper === 'list';
+      page = side && (paper === 'list' || paper === 'map');
     document.body.classList.toggle('spread', spread);
     document.body.classList.toggle('page', page);
     document.body.classList.toggle('log', paper === 'log');
@@ -1857,6 +1885,11 @@
         }
         return step(true);
       }
+      if (paper === 'map') {
+        unlist();
+        pageUp = '';
+        return step(true);
+      }
       if (paper === 'log') {
         const z = d.c.getBoundingClientRect().width / W,
           y = d.y >= 62 && d.y < 62 + 44 / z ? Math.min(d.y, 90) : d.y,
@@ -1873,6 +1906,7 @@
       }
       if (d.y0 < SKY) X.zoom();
       else if (mode === 'airport' && !eggOn() && ((egg = now() + 15), eggOn())) step(true);
+      else if (mode === 'fav' && cfg.fav && favGet().seen) openFavMap();
       else {
         egg = 0;
         openList();

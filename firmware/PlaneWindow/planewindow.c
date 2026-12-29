@@ -3566,6 +3566,9 @@ static void sheet(int t, int y0, int y1) {
                                                        : pack(219 - n, 230 - n, 199 - n * 2);
     }
   }
+  if (t > 3) {
+    return; // not the logbook, so no title or tabs
+  }
   tiny((PW_W - 10 * PW_TNY_W) / 2, U(11), "FLYING LOG", 0xe6d9a2);
   static const char *const TN[4] = {"MY FLIGHTS", "SPOTTED", "LIFE LIST", "MAP"};
   static const int TX4[5] = {15, 85, 145, 205, 258};
@@ -3911,6 +3914,109 @@ static void entry(int y, int x0, int x1, const char *lab, const char *val) {
   ink(1, U(x1) - w + q * n, y - U(1), val, PEN, 240, q);
 }
 
+#define SX(lo) (((lo) - cx) * k + cW / 2.f)
+#define SY(y) ((cy - (y)) * k + cH / 2.f)
+
+// the sea and the land, with cx and cy in the middle and k pixels to a degree
+static void land(float cx, float cy, float k) {
+  for (int y = cY0; y < cY0 + cH; y++) {
+    for (int x = inset[y]; x < PW_W - inset[y]; x++) {
+      blend(at(x, y), 0xb9d3d6, 150);
+    }
+  }
+  // land: flip a bit wherever a coast crosses a row, then sweep along the row. Lakes flip it back.
+  for (int pass = 0; pass < 2; pass++) {
+    for (int i = 0; i < LANDN;) {
+      int np = LAND[i];
+      const int16_t *q = LAND + i + 2;
+      i += 2 + np * 2;
+      float lo0 = 1e9f, lo1 = -1e9f, la0 = 1e9f, la1 = -1e9f;
+      for (int j = 0; j < np; j++) {
+        float o = q[j * 2] / 180.f, a = q[j * 2 + 1] / 180.f;
+        if (o < lo0) {
+          lo0 = o;
+        }
+        if (o > lo1) {
+          lo1 = o;
+        }
+        if (a < la0) {
+          la0 = a;
+        }
+        if (a > la1) {
+          la1 = a;
+        }
+      }
+      if (SY(miller(la1)) > cH || SY(miller(la0 < -80 ? -80 : la0)) < 0) {
+        continue;
+      }
+      for (int w = -360; w <= 360; w += 360) {
+        if (SX(lo0 + w) > cW || (pass && SX(lo1 + w) < 0) || SX(lo1 + w) < 0) {
+          continue;
+        }
+        float px = SX(q[np * 2 - 2] / 180.f + w), py = SY(miller(q[np * 2 - 1] / 180.f));
+        int pe = q[np * 2 - 2];
+        for (int j = 0; j < np; j++) {
+          float x = SX(q[j * 2] / 180.f + w), y = SY(miller(q[j * 2 + 1] / 180.f));
+          int e = q[j * 2];
+          if (pass) {
+            if (!((e >= 32380 && pe >= 32380) || (e <= -32380 && pe <= -32380)) &&
+                !((x < -4 && px < -4) || (x > cW + 4 && px > cW + 4) || (y < -4 && py < -4) ||
+                  (y > cH + 4 && py > cH + 4))) {
+              stroke(px, py, x, y, PW_K * .75f);
+            }
+          } else {
+            float ax = px, ay = py, bx = x, by = y;
+            if (ay > by) {
+              float s = ax;
+              ax = bx;
+              bx = s;
+              s = ay;
+              ay = by;
+              by = s;
+            }
+            int r0 = (int)ceilf(ay - .5f), r1 = (int)ceilf(by - .5f);
+            if (r0 < 0) {
+              r0 = 0;
+            }
+            if (r1 > cH) {
+              r1 = cH;
+            }
+            for (int r = r0; r < r1; r++) {
+              float X = ax + (bx - ax) * (r + .5f - ay) / (by - ay);
+              int c = (int)ceilf(X - .5f);
+              if (c < cW) {
+                cM[r * cW + (c < 0 ? 0 : c)] ^= 255;
+              }
+            }
+          }
+          px = x;
+          py = y;
+          pe = e;
+        }
+      }
+    }
+    if (!pass) {
+      for (int y = 0; y < cH; y++) {
+        uint8_t f = 0;
+        for (int x = 0; x < cW; x++) {
+          f ^= cM[y * cW + x];
+          cM[y * cW + x] = f;
+        }
+      }
+    }
+    soak(pass ? 0x6d8f66 : 0xe3e3c0, pass ? 210 : 255);
+  }
+}
+
+// an airport's code, with a pale edge so it reads over anything
+static void place(int x, int y, const char *code) {
+  for (int d = 0; d < 8; d++) {
+    static const int8_t O[8][2] = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
+    ink(0, x + O[d][0] * PW_K, y + O[d][1] * PW_K, code, 0xf2f1da, 150, 0);
+  }
+  ink(0, x, y, code, 0x16301f, 255, 0);
+}
+
 void pw_map(const PwHop *h, int n, int page) {
   Chart *G = (Chart *)(void *)TB;
   bakerow = 0;
@@ -4174,95 +4280,7 @@ void pw_map(const PwHop *h, int n, int page) {
   } else {
     cy = (top + bot) / 2;
   }
-#define SX(lo) (((lo) - cx) * k + cW / 2.f)
-#define SY(y) ((cy - (y)) * k + cH / 2.f)
-  for (int y = cY0; y < cY0 + cH; y++) {
-    for (int x = inset[y]; x < PW_W - inset[y]; x++) {
-      blend(at(x, y), 0xb9d3d6, 150);
-    }
-  }
-  // land: flip a bit wherever a coast crosses a row, then sweep along the row. Lakes flip it back.
-  for (int pass = 0; pass < 2; pass++) {
-    for (int i = 0; i < LANDN;) {
-      int np = LAND[i];
-      const int16_t *q = LAND + i + 2;
-      i += 2 + np * 2;
-      float lo0 = 1e9f, lo1 = -1e9f, la0 = 1e9f, la1 = -1e9f;
-      for (int j = 0; j < np; j++) {
-        float o = q[j * 2] / 180.f, a = q[j * 2 + 1] / 180.f;
-        if (o < lo0) {
-          lo0 = o;
-        }
-        if (o > lo1) {
-          lo1 = o;
-        }
-        if (a < la0) {
-          la0 = a;
-        }
-        if (a > la1) {
-          la1 = a;
-        }
-      }
-      if (SY(miller(la1)) > cH || SY(miller(la0 < -80 ? -80 : la0)) < 0) {
-        continue;
-      }
-      for (int w = -360; w <= 360; w += 360) {
-        if (SX(lo0 + w) > cW || (pass && SX(lo1 + w) < 0) || SX(lo1 + w) < 0) {
-          continue;
-        }
-        float px = SX(q[np * 2 - 2] / 180.f + w), py = SY(miller(q[np * 2 - 1] / 180.f));
-        int pe = q[np * 2 - 2];
-        for (int j = 0; j < np; j++) {
-          float x = SX(q[j * 2] / 180.f + w), y = SY(miller(q[j * 2 + 1] / 180.f));
-          int e = q[j * 2];
-          if (pass) {
-            if (!((e >= 32380 && pe >= 32380) || (e <= -32380 && pe <= -32380)) &&
-                !((x < -4 && px < -4) || (x > cW + 4 && px > cW + 4) || (y < -4 && py < -4) ||
-                  (y > cH + 4 && py > cH + 4))) {
-              stroke(px, py, x, y, PW_K * .75f);
-            }
-          } else {
-            float ax = px, ay = py, bx = x, by = y;
-            if (ay > by) {
-              float s = ax;
-              ax = bx;
-              bx = s;
-              s = ay;
-              ay = by;
-              by = s;
-            }
-            int r0 = (int)ceilf(ay - .5f), r1 = (int)ceilf(by - .5f);
-            if (r0 < 0) {
-              r0 = 0;
-            }
-            if (r1 > cH) {
-              r1 = cH;
-            }
-            for (int r = r0; r < r1; r++) {
-              float X = ax + (bx - ax) * (r + .5f - ay) / (by - ay);
-              int c = (int)ceilf(X - .5f);
-              if (c < cW) {
-                cM[r * cW + (c < 0 ? 0 : c)] ^= 255;
-              }
-            }
-          }
-          px = x;
-          py = y;
-          pe = e;
-        }
-      }
-    }
-    if (!pass) {
-      for (int y = 0; y < cH; y++) {
-        uint8_t f = 0;
-        for (int x = 0; x < cW; x++) {
-          f ^= cM[y * cW + x];
-          cM[y * cW + x] = f;
-        }
-      }
-    }
-    soak(pass ? 0x6d8f66 : 0xe3e3c0, pass ? 210 : 255);
-  }
+  land(cx, cy, k);
   // the trips, thicker the more often you've flown them
   for (int i = 0; i < nl; i++) {
     float px = 0, py = 0, pl = 0, w = PW_K * (1.05f + .42f * fminf(4, log2f((float)G->l[i].n)));
@@ -4374,11 +4392,7 @@ void pw_map(const PwHop *h, int n, int page) {
       R[nr][1] = (int16_t)Y;
       R[nr][2] = (int16_t)(X + w);
       R[nr++][3] = (int16_t)(Y + hgt);
-      for (int d = 0; d < 8; d++) {
-        static const int8_t O[8][2] = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
-        ink(0, X + O[d][0] * PW_K, cY0 + Y - U(2) + O[d][1] * PW_K, G->s[m].c, 0xf2f1da, 150, 0);
-      }
-      ink(0, X, cY0 + Y - U(2), G->s[m].c, 0x16301f, 255, 0);
+      place(X, cY0 + Y - U(2), G->s[m].c);
       break;
     }
   }
@@ -4548,6 +4562,7 @@ int pw_fav_look(PwFav *v, const PwFlight *o, int air, float lat, float lon, uint
   v->alt_ft = air ? o->alt_ft : 0;
   v->kts = o->kts;
   v->air = (uint8_t)air;
+  v->dir = air ? (uint8_t)(1 + ((o->heading % 360 + 360) % 360) / 2) : 0;
   v->seen = now;
   if (!air) {
     pw_airport_near(lat, lon, v->near, 8);
@@ -4693,4 +4708,135 @@ void pw_fav_say(const PwFav *v, uint32_t now, long utc_off, char *out, int n) {
   } else {
     snprintf(out, N, "%s was last seen %s, %s%s.", v->reg, a, v->air ? "in the air" : "on the ground", at);
   }
+}
+
+/* ---------- your favourite plane on a map ---------- */
+// The short way around the globe from the plane to an airport. With k at 0 it only measures how much map that
+// needs.
+static void fav_leg(const PwFav *v, const PwPort *p, float box[4], float cx, float cy, float k, float w) {
+  const float RD = PI / 180;
+  float a1 = v->lat * RD, o1 = v->lon * RD, a2 = p->la * RD / 180, o2 = p->lo * RD / 180,
+        s = sinf((a2 - a1) / 2), t = sinf((o2 - o1) / 2),
+        D = 2 * asinf(sqrtf(clampf(s * s + cosf(a1) * cosf(a2) * t * t, 0, 1))), sD = fmaxf(sinf(D), 1e-4f),
+        px = v->lon, py = miller(v->lat);
+  for (int i = 0, N = 2 + (int)(D * 38); i <= N; i++) {
+    float f = (float)i / N, ka = sinf((1 - f) * D) / sD, kb = sinf(f * D) / sD,
+          X = ka * cosf(a1) * cosf(o1) + kb * cosf(a2) * cosf(o2),
+          Y = ka * cosf(a1) * sinf(o1) + kb * cosf(a2) * sinf(o2), Z = ka * sinf(a1) + kb * sinf(a2),
+          x = atan2f(Y, X) / RD, y = miller(atan2f(Z, sqrtf(X * X + Y * Y)) / RD);
+    x -= 360 * floorf((x - px) / 360 + .5f); // carry on across the date line
+    if (k > 0) {
+      stroke(SX(px), SY(py), SX(x), SY(y), w);
+    }
+    box[0] = fminf(box[0], x);
+    box[1] = fmaxf(box[1], x);
+    box[2] = fminf(box[2], y);
+    box[3] = fmaxf(box[3], y);
+    px = x;
+    py = y;
+  }
+  if (k > 0) {
+    soak(PEN, 215);
+    for (int i = 0; i < 2; i++) {
+      stroke(SX(px), SY(py), SX(px), SY(py), PW_K * (i ? 3.1f : 4.6f));
+      soak(i ? REDINK : 0xfaf6e6, 255);
+    }
+  }
+}
+
+static void fav_name(const PwPort *p, const char *code, float ref, float cx, float cy, float k) {
+  float o = p->lo / 180.f;
+  o -= 360 * floorf((o - ref) / 360 + .5f);
+  int w = labw(code), h = PW_LAB_H, gap = fabsf(o - ref) * k < U(14) ? U(12) : U(4), // clear of the plane
+      x = (int)SX(o) + (o < cx ? -gap - w : gap),
+      y = cY0 + (int)clampf(SY(miller(p->la / 180.f)) - h / 2.f, 0, (float)(cH - h));
+  int edge = inset[y] > inset[y + h] ? inset[y] : inset[y + h];
+  place((int)clampf((float)x, (float)(edge + U(3)), (float)(PW_W - edge - U(3) - w)), y, code);
+}
+
+void pw_fav_map(const PwFav *v, uint32_t now) {
+  Chart *G = (Chart *)(void *)TB; // borrows the spare paint, like the logbook's map
+  bakerow = 0;
+  memset(G, 0, sizeof *G);
+  const int SR = 6, y0 = PW_H - U(44) - SR * LROW;
+  sheet(4, PW_H, PW_H);
+  tiny((PW_W - (int)strlen(v->reg) * PW_TNY_W) / 2, U(12), v->reg, 0xe6d9a2);
+  cX0 = 0;
+  cY0 = U(38);
+  cW = PW_W;
+  cH = y0 - U(4) - cY0;
+  if (cH > U(230 + PW_TALL)) {
+    cH = U(230 + PW_TALL);
+  }
+  cM = G->m;
+  uint32_t age = now - v->seen;
+  int flying = v->air && age <= FAV_LOST;
+  const PwPort *a = flying && v->from[0] && v->to[0] ? port(v->from) : 0, *b = a ? port(v->to) : 0;
+  float mid = miller(v->lat), box[4] = {v->lon, v->lon, mid, mid};
+  if (b) {
+    fav_leg(v, a, box, 0, 0, 0, 0);
+    fav_leg(v, b, box, 0, 0, 0, 0);
+  }
+  float xs = fmaxf((box[1] - box[0]) * 1.35f, b ? 8 : 26), ys = fmaxf((box[3] - box[2]) * 1.35f, 6),
+        k = fmaxf(fminf(cW / fminf(xs, 360), cH / ys), cW / 360.f), cx = (box[0] + box[1]) / 2,
+        half = cH / k / 2, top = miller(84), bot = miller(-60),
+        cy = half * 2 < top - bot ? clampf((box[2] + box[3]) / 2, bot + half, top - half) : (top + bot) / 2;
+  land(cx, cy, k);
+  if (b) { // thick for what it's flown, thin for what's left
+    fav_leg(v, b, box, cx, cy, k, PW_K * 1.1f);
+    fav_leg(v, a, box, cx, cy, k, PW_K * 2.6f);
+    fav_name(a, v->from, v->lon, cx, cy, k);
+    fav_name(b, v->to, v->lon, cx, cy, k);
+  } else if (v->near[0] && port(v->near)) {
+    fav_name(port(v->near), v->near, v->lon, cx, cy, k);
+  }
+  float x = SX(v->lon), y = SY(mid), h = (v->dir - 1) * 2 * PI / 180, s = sinf(h), c = cosf(h);
+  for (int i = 0; i < 2; i++) {
+    float w = PW_K * (i ? 2.4f : 5.2f);
+    if (!flying || !v->dir) {
+      stroke(x, y, x, y, w + PW_K * 4);
+    } else {
+      static const int8_t P[5][4] = {
+          {0, 8, 0, -7}, {0, 2, -8, -3}, {0, 2, 8, -3}, {0, -6, -3, -8}, {0, -6, 3, -8}};
+      for (int j = 0; j < 5; j++) { // across, then forward
+        const int8_t *q = P[j];
+        stroke(x + (q[0] * c + q[1] * s) * PW_K, y + (q[0] * s - q[1] * c) * PW_K,
+               x + (q[2] * c + q[3] * s) * PW_K, y + (q[2] * s - q[3] * c) * PW_K, w);
+      }
+    }
+    soak(i ? 0xd8145f : 0xffffff, 255);
+  }
+  bar(0, cY0 + cH, PW_W, cY0 + cH + U(1), GRN, 255);
+  for (int r = 1; r <= SR; r++) {
+    bar(0, y0 + r * LROW - U(1), PW_W, y0 + r * LROW, RUL, 200);
+  }
+  char t[32], n[16];
+  entry(y0, 14, 258, "PLANE", v->type[0] ? pw_type_name(v->type) : "UNKNOWN");
+  entry(y0 + LROW, 14, 258, "FLIGHT", fav_plain(v->callsign, v->reg) ? "PRIVATE" : v->callsign);
+  if (b) {
+    snprintf(t, sizeof t, "%s TO %s", v->from, v->to);
+  } else {
+    snprintf(t, sizeof t, "%s", v->near[0] ? v->near : "UNKNOWN");
+  }
+  entry(y0 + LROW * 2, 14, 258, b ? "ROUTE" : flying ? "NEAR" : "AT", t);
+  if (flying) {
+    nums(n, sizeof n, (float)v->alt_ft);
+    snprintf(t, sizeof t, "%s FT", n);
+  }
+  entry(y0 + LROW * 3, 15, 257, "HEIGHT", flying ? t : v->air ? "UNKNOWN" : "ON THE GROUND");
+  if (b) {
+    PwPort here = {0, (int16_t)(v->lat * 180), (int16_t)(v->lon * 180), 0, 0};
+    nums(n, sizeof n, gckm(&here, b) / (PILOT ? 1.852f : 1));
+    snprintf(t, sizeof t, "%s %s", n, PILOT ? "NM" : "KM");
+  } else if (flying) {
+    snprintf(t, sizeof t, "%d KT", (int)v->kts);
+  } else {
+    snprintf(t, sizeof t, "%.2f%c %.2f%c", fabsf(v->lat), v->lat < 0 ? 'S' : 'N', fabsf(v->lon),
+             v->lon < 0 ? 'W' : 'E');
+  }
+  entry(y0 + LROW * 4, 16, 256, b ? "LEFT TO GO" : flying ? "SPEED" : "WHERE", t);
+  fav_ago(t, sizeof t, age, 1);
+  entry(y0 + LROW * 5, 19, 253, "SEEN", age < 60 ? "JUST NOW" : t);
+  ink(0, (PW_W - labw("TAP TO GO BACK")) / 2, PW_H - U(34), "TAP TO GO BACK", GRN, 255, 0);
+  moved(2, PW_SKY, PW_H);
 }

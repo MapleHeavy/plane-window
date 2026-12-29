@@ -60,5 +60,6 @@ X("favset")void favset(void){freg[11]=0;pw_fav_set(&fv,freg);} // the tail in fa
 X("favlook")int favlook(int have,int air,float la,float lo,uint32_t now){return pw_fav_look(&fv,have?&f:0,air,la,lo,now);} // the plane staged in flight, if a list had it
 X("favwait")int favwait(uint32_t now){return pw_fav_wait(&fv,now);}
 X("favrows")void favrows(uint32_t now,int off,int pilot){pw_fav_rows(&fv,now,off,pilot,txt);}
+X("favmap")void favmap(uint32_t now){pw_fav_map(&fv,now);}
 X("favsay")const char*favsay(uint32_t now,int off){pw_fav_say(&fv,now,off,fsay,sizeof fsay);return fsay;}
 _Static_assert(sizeof(PwFav)==68&&__builtin_offsetof(PwFav,type)==10&&__builtin_offsetof(PwFav,callsign)==16&&__builtin_offsetof(PwFav,near)==26&&__builtin_offsetof(PwFav,from)==30&&__builtin_offsetof(PwFav,to)==34&&__builtin_offsetof(PwFav,air)==38&&__builtin_offsetof(PwFav,seen)==56,"live.js reads these by hand");

@@ -135,7 +135,7 @@ typedef struct {
   char near[4];        // the airport it was at, or low and close to, when last seen. Empty out in the open
   char from[4], to[4]; // its route, if you looked one up for that flight number. A new flight number or a
                        // landing clears it
-  uint8_t air, pad;    // 1 flying, 0 on the ground, as of seen
+  uint8_t air, dir; // air: 1 flying, 0 on the ground, as of seen. dir: 1 plus half its heading, 0 if unknown
   float lat, lon;
   int32_t alt_ft, kts;
   uint32_t seen, since; // when a plane list last had it, and when it took off or landed if that was caught.
@@ -155,6 +155,9 @@ int pw_fav_wait(const PwFav *v, uint32_t now); // seconds to leave between looks
 void pw_fav_rows(const PwFav *v, uint32_t now, long utc_off, int pilot, char rows[6][16]); // its board
 void pw_fav_say(const PwFav *v, uint32_t now, long utc_off, char *out,
                 int n); // the same in a sentence, for a settings page
+void pw_fav_map(
+    const PwFav *v,
+    uint32_t now); // where it is on a map, once it has been seen. Stays up like the list, until pw_list_close
 int pw_airport_near(float lat, float lon, char iata[4],
                     float max_km); // the closest airport we know within that far: 1 and its code, or 0
 #ifdef __cplusplus

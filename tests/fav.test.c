@@ -128,4 +128,10 @@ int main(void){char a[4];
   f.emerg=7700;pw_show(&f);want("an emergency still comes first",row(0," 7700"));
   want("the phone writes this by hand, so it stays put",__builtin_offsetof(PwFlight,fav)==164&&sizeof(PwFlight)==168);
   want("and so does this",sizeof(PwFav)==68&&__builtin_offsetof(PwFav,callsign)==16&&__builtin_offsetof(PwFav,air)==38&&__builtin_offsetof(PwFav,seen)==56&&__builtin_offsetof(PwFav,looked)==64);
+  // on a map: the plane's marker is on it wherever in the world it is, and closing it puts the board back
+  {static uint16_t mb[PW_W*PW_H];void*work=calloc(1,PW_WORK_BYTES);pw_init(mb,0,work,0,0);uint32_t ms=900000;static const char*const HI[]={"HELLO","","","","",""};pw_page(HI,0);for(int i=0;i<200;i++)pw_tick(ms+=38);static uint16_t was[PW_W*(PW_H-PW_SKY)];memcpy(was,mb+PW_W*PW_SKY,sizeof was);
+   static const struct{float la,lo;const char*a,*b;int air,hd;}M[]={{52.5f,-40,"YYZ","LHR",1,70},{62,-168,"YYZ","NRT",1,265},{-10,178,"YVR","SYD",1,225},{78,16,"","",1,359},{-54.8f,-68.3f,"","",0,0},{0,180,"","",1,-10}};
+   for(unsigned i=0;i<sizeof M/sizeof*M;i++){PwFav q;memset(&q,0,sizeof q);pw_fav_set(&q,"C-FIVS");PwFlight o=seen("ACA856","B789",M[i].air?36000:0,480);o.heading=M[i].hd;pw_fav_look(&q,&o,M[i].air,M[i].la,M[i].lo,WHEN);strcpy(q.from,M[i].a);strcpy(q.to,M[i].b);pw_fav_map(&q,WHEN+40);
+    int n=0;for(int p=0;p<PW_W*PW_H;p++)n+=mb[p]==pack(0xd8,0x14,0x5f);char m[40];snprintf(m,40,"map %u shows the plane",i);want(m,n>15*PW_K*PW_K&&n<400*PW_K*PW_K);want("and knows if it has a heading",M[i].air?q.dir>0&&q.dir<=180:!q.dir);pw_list_close();}
+   for(int i=0;i<3;i++)pw_tick(ms+=38);want("closing the map puts the board back",!memcmp(was,mb+PW_W*PW_SKY,sizeof was));}
   printf("fav %d passed %d failed\n",ok,bad);return bad!=0;}

@@ -878,6 +878,11 @@ static void simScript(void *) {
              9000));
   delay(5000);
   snap("fav-parked");
+  simTap(136, 350);
+  want("tap its board for a map", mode == FAVMAP && mapSeen == fav.seen);
+  snap("fav-map");
+  simTap(136, 350);
+  want("and again to go back", mode == FAV);
   simSwipe(210, 60, 350);
   want("and the sign is one more", mode == SIGN);
   simSwipe(60, 210, 350);
