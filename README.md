@@ -49,7 +49,7 @@ web                    the demo and the phone app
   live.*               the phone app
   make_site.py         the front page
   build.sh             rebuilds all of the above into public
-case                   scripts for the window styles and the metal body
+case                   scripts for the case, the window styles and the metal body
 tests                  checks for the logbook, the pass-through, the paint, the plane types, the window shape and your favourite plane
 public                 the website, ready to serve, with the print files and built firmware
 worker/index.js        passes the phone app's questions to the flight and weather services
@@ -63,7 +63,7 @@ build.sh               compiles the firmware with arduino-cli
 
 **Website, demo and phone app:** `pip install ziglang pillow`, then `bash web/build.sh`. It takes a few seconds and rebuilds everything in `public`. `npx wrangler dev` runs the site on your computer. To host your own copy, change the address in `wrangler.jsonc` first.
 
-**Case:** the STL and STEP files are in `public/print`, ready to use. `case/windows.py` makes the slim, bolted, retro and exit row windows, and a new style only needs a new outline. `case/metal_body.py` makes the metal body. The printed body, classic window, back cover and stand only exist as STL files.
+**Case:** the STL and STEP files are in `public/print`, ready to use. `case/windows.py` makes the slim, bolted, retro and exit row windows, and a new style only needs a new outline. `case/case_v2.py` makes the body, fit test, back cover and stand, `case/classic_v2.py` makes the classic window, and `case/metal_body.py` makes the metal body.
 
 **Tests:** `node tests/book.test.js` and `node --experimental-default-type=module tests/worker.test.mjs`. Wrong plane types and your favourite plane: the same line as the window shape, with `tests/type.test.c` or `tests/fav.test.c`. The window shape: `python3 -m ziglang cc -Wno-trigraphs -Ifirmware/PlaneWindow tests/window.test.c -lm -o window && ./window`.
 
