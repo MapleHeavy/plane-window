@@ -19,6 +19,9 @@ static uint16_t *FB, *FC; // FB = sky rows, FC = whole picture for the board row
 static PwFlight F;
 static uint32_t T0, rng = 7;
 static float HOUR = 14, NIGHT = 0;
+static float DAY = 14, SALT = -99, SX_, SY_, GOLDEN, HIGH = .3f,
+             skyHigh = -9; // DAY: the hour the light looks like. SALT: how high the
+                           // sun is, -99 if nobody said. HIGH: 0 low down, 1 up at cruising height
 static int wx;
 
 static float clampf(float v, float a, float b) {
@@ -1113,8 +1116,8 @@ static void titled(void) {
   if (TN > 9 || S->decks > 1) {
     k = 1; // two decks of windows leave no room for a big one
   }
-  TV0 = .52f - .28f * k;
-  TV1 = .52f + .28f * k;
+  TV0 = k > 1 ? .28f : .26f; // clear of the windows and the doors
+  TV1 = k > 1 ? .94f : .81f;
   TA0 = asinf(TV0);
   TAD = asinf(TV1) - TA0;
   THC = .62f * k;
@@ -1295,15 +1298,17 @@ static uint32_t skin(int p, float u, float v, int *lit) {
                                  : .38f,
             lo = wy - .16f + (k - .2f) * .2f, hi = wy + .16f + (k - .2f) * .35f;
       if (k > .17f && k < .52f && v > lo && v < hi) {
-        return 0x15202b; // cockpit glass
+        return fabsf(k - .27f) < .012f || fabsf(k - .38f) < .012f ? mixc(L->body, 0x30363d, .6f)
+               : v > hi - .09f ? 0x4a5f74
+                               : 0x15202b; // cockpit glass, with its frames and a bit of sky in it
       }
       if (L->mask == 1 && k > .10f && k < .64f && v > lo - .09f && v < hi + .08f) {
         return 0x17191c;
       }
       static const float DR[] = {0, .36f, .60f, .80f};
-      for (int i = L->mask == 3 ? 4 : len < 17 ? 3 : 0; i < 4; i++) {
+      for (int i = v <= -.22f || v >= .27f || L->mask == 3 ? 4 : len < 17 ? 3 : 0; i < 4; i++) {
         float x = (u - (i ? DR[i] : nl * 1.28f)) * len;
-        if (fabsf(x) < .55f && v > -.22f && v < .27f) {
+        if (fabsf(x) < .55f) {
           if (fabsf(x) > .33f || v > .20f || v < -.16f) {
             c = mixc(c, 0x30363d, .38f);
           }
@@ -1325,9 +1330,11 @@ static uint32_t skin(int p, float u, float v, int *lit) {
         int i = (int)q;
         if (i >= 0 && i < n) {
           int gx = GX(q - i), gy = GY((asinf(v) - TA0) / TAD);
-          if (gy >= 0 && gy < PW_SML_H &&
-              PW_SML[(chi(TTL[i + (i >= TSP)]) * PW_SML_H + gy) * PW_SML_W + gx] > 105) {
-            return i >= TSP ? L->t2 : L->ink;
+          int a = gy >= 0 && gy < PW_SML_H
+                      ? PW_SML[(chi(TTL[i + (i >= TSP)]) * PW_SML_H + gy) * PW_SML_W + gx]
+                      : 0;
+          if (a > 40) {
+            return mixc(c, i >= TSP ? L->t2 : L->ink, a > 200 ? 1 : a / 200.f);
           }
         }
         if (S->decks > 1) {
@@ -1352,13 +1359,29 @@ static uint32_t skin(int p, float u, float v, int *lit) {
         }
       }
     }
+    if (S->decks != 4 || len > 12) {
+      float j = u * len / 5.2f;
+      if (fabsf(j - floorf(j + .5f)) * 5.2f < .05f && u > nl * 2 && u < .86f) {
+        c = mixc(c, 0x6b747e, .16f);
+      }
+      if (v > .60f && v < .93f) {
+        c = mixc(c, 0xffffff, .20f * smooth(.60f, .74f, v) * (1 - smooth(.80f, .93f, v)));
+      } else if (v < -.34f && u > .30f && u < .64f) {
+        c = mixc(c, 0x10151c,
+                 .30f * smooth(.30f, .37f, u) * (1 - smooth(.54f, .64f, u)) * smooth(.34f, .62f, -v));
+      }
+    }
     float m = u * len / (len > 50 ? 1.25f : 1.05f);
     m -= floorf(m);
     int row = (v > .03f && v < .17f) || (S->decks == 2 && v > .50f && v < .63f) ||
               (S->decks == 3 && v > .80f && v < .93f && u < .36f);
     if (row && m < .5f && u > nl * 1.5f && u < (len < 20 ? .64f : .80f) && S->decks != 4 && !freight()) {
+      int w = (int)(u * len / (len > 50 ? 1.25f : 1.05f)) * 7 + (p == FUSB) * 3 + (v > .3f) * 5;
+      if (w * 2654435761u >> 29 == 0) {
+        return mixc(c, 0xb9c0c7, .7f); // somebody's pulled the shade down
+      }
       *lit = 1;
-      return 0x27313c;
+      return m > .36f || m < .08f ? 0x3d4a58 : 0x1c2530;
     }
     return c;
   }
@@ -1392,7 +1415,10 @@ static uint32_t skin(int p, float u, float v, int *lit) {
       return special(L->body, u * 5, v * 14);
     }
     if (u < .07f) {
-      return 0xeceff2;
+      return 0xf8fafc; // bare metal leading edge
+    }
+    if (u > .16f && u < .19f && v < .9f) {
+      return 0xb6bdc5;
     }
     if (fabsf(u - .72f) < .012f || (u > .72f && (fabsf(v - .34f) < .008f || fabsf(v - .68f) < .008f))) {
       return 0x868e97;
@@ -1403,7 +1429,7 @@ static uint32_t skin(int p, float u, float v, int *lit) {
            : fabsf(u - .42f) < .012f ? mixc(L->eng, 0x808890, .4f)
                                      : L->eng;
   case LIP:
-    return 0xe6eaee;
+    return 0xfafcfe;
   case PRP:
     return 0x2a2d31;
   case RED:
@@ -1460,7 +1486,15 @@ static int DEAL;
 
 static uint16_t texel(int p, float u, float v) {
   int lit = 0;
-  uint32_t c = skin(p, u, v, &lit);
+  uint32_t c;
+  if (p == FIN && L->pat != LEAF &&
+      L->pat != SOLID) { // four looks a dot, so stripes come out smooth. The leaf does its own
+    const float d = .25f / TS;
+    c = mixc(mixc(skin(p, u - d, v - d, &lit), skin(p, u + d, v - d, &lit), .5f),
+             mixc(skin(p, u - d, v + d, &lit), skin(p, u + d, v + d, &lit), .5f), .5f);
+  } else {
+    c = skin(p, u, v, &lit);
+  }
   uint16_t q = pack(c >> 16, c >> 8 & 255, c & 255);
   return lit ? WINKEY : q == WINKEY ? q ^ 1 : q;
 }
@@ -1596,7 +1630,8 @@ static void rast(const Pt *a, const Pt *b, const Pt *c, int part, Band *B) {
   }
 #define FX(f) ((uint32_t)(int32_t)clampf((f) * K, -2.1e9f, 2.1e9f))
   uint32_t dz = FX(gx[0]), ds = FX(gx[1]), du = FX(gx[2]), dv = FX(gx[3]);
-  int nb = (int)(NIGHT * 15);
+  int nb = (int)(NIGHT * 15 - GOLDEN * 30), rb = (int)(GOLDEN * 24),
+      dim = nb < 0 ? -nb : 0; // cool at night, warm when the sun's low
   uint16_t lit = NIGHT > .35f ? pack(0xff, 0xd9, 0x8c) : WINKEY;
   if (y0 < B->y0) {
     B->y0 = y0;
@@ -1667,10 +1702,10 @@ static void rast(const Pt *a, const Pt *b, const Pt *c, int part, Band *B) {
         continue;
       }
       int s8 = (int32_t)si >> 16;
-      if (s8 < 0) {
-        s8 = 0;
+      if (s8 < dim) {
+        s8 = dim;
       }
-      uint32_t R = (q >> 11) * s8 >> 8, G = (q >> 5 & 63) * s8 >> 8, L5 = (q & 31) * (s8 + nb) >> 8;
+      uint32_t R = (q >> 11) * (s8 + rb) >> 8, G = (q >> 5 & 63) * s8 >> 8, L5 = (q & 31) * (s8 + nb) >> 8;
       *sc = (uint16_t)((R > 31 ? 31 : R) << 11 | (G > 63 ? 63 : G) << 5 | (L5 > 31 ? 31 : L5));
     }
   }
@@ -1690,10 +1725,10 @@ static const uint8_t BAY[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, 
 
 static void mksky(void) {
   int i = 0;
-  while (HOUR >= SKT[i + 1] && i < 7) {
+  while (DAY >= SKT[i + 1] && i < 7) {
     i++;
   }
-  float f = (HOUR - SKT[i]) / (SKT[i + 1] - SKT[i]);
+  float f = (DAY - SKT[i]) / (SKT[i + 1] - SKT[i]);
   uint32_t c[3];
   for (int k = 0; k < 3; k++) {
     c[k] = mixc(SKC[i][k], SKC[i + 1][k], f);
@@ -1706,8 +1741,19 @@ static void mksky(void) {
       c[k] = mixc(c[k], g, .82f);
     }
   }
-  NIGHT = HOUR < 12 ? 1 - smooth(5, 7, HOUR) : smooth(18.2f, 20.4f, HOUR);
+  { // up high the blue is deep and the horizon a bright haze. Down low it's all a bit milky
+    float day = DAY < 12 ? smooth(5.5f, 8, DAY) : 1 - smooth(17.5f, 20, DAY), h = smooth(.55f, 1, HIGH) * day,
+          l = (1 - smooth(0, .22f, HIGH)) * day;
+    c[0] = mixc(c[0], 0x0b2c74, h * .62f);
+    c[1] = mixc(c[1], 0x3f86cf, h * .55f);
+    c[2] = mixc(c[2], 0xf4f9fc, h * .6f);
+    c[0] = mixc(c[0], c[2], l * .16f);
+    c[1] = mixc(c[1], c[2], l * .34f);
+    c[2] = mixc(c[2], 0xff9a48, GOLDEN * .38f);
+  }
+  NIGHT = DAY < 12 ? 1 - smooth(5, 7, DAY) : smooth(18.2f, 20.4f, DAY);
   CLOUD = mixc(mixc(0xffffff, c[2], .35f), mixc(c[1], 0x8090b0, .18f), NIGHT);
+  CLOUD = mixc(CLOUD, 0xffb27a, GOLDEN * .42f);
   LIT = 0xffd98c;
   for (int y = 0; y < PW_SKY; y++) {
     float t = (float)y / PW_SKY;
@@ -1718,7 +1764,8 @@ static void mksky(void) {
       skyrow[y][x] = pack(r > 255 ? 255 : r, g > 255 ? 255 : g, b > 255 ? 255 : b);
     }
   }
-  skyH = HOUR;
+  skyH = DAY;
+  skyHigh = HIGH;
 }
 
 static void mkcloud(void) {
@@ -1891,11 +1938,53 @@ void pw_moon(uint32_t utc, float lat, float lon) {
          q = atan2(sin(hm), tan(la) * cos(dm) - sin(dm) * cos(hm));
   pw_moon_at((float)ph, (float)(A[0] / R), (float)fmod(Z[0] / R + 360, 360), (float)(cos(A[1]) * sin(g)),
              (float)(sin(A[1]) * cos(A[0]) - cos(A[1]) * sin(A[0]) * cos(g)), (float)q, lat < 0);
+  pw_sun_at((float)(A[1] / R), (float)fmod(Z[1] / R + 360, 360), lat < 0);
 }
 
 float pw_moon_now(float *alt) {
   *alt = MALT;
   return MFULL;
+}
+
+/* ---------- the sun: where it really is, lined up with the moon ---------- */
+void pw_sun_at(float alt, float az, int south) {
+  float a = az - (south ? 0 : 180), h = PW_SKY / PW_K;
+  a = clampf((a - 360 * floorf(a / 360 + .5f)) / 90, -1, 1);
+  SALT = alt;
+  SX_ = 136 + a * 88;
+  SY_ = h - 10 - (h - 10 - 36) * clampf(alt / 50, 0, 1);
+  static const float UP[][2] = {{-14, 3}, {-7, 5.4f}, {-2, 6.4f}, {3, 7}, {10, 8.4f}, {90, 12}},
+                     DN[][2] = {{-14, 22.5f}, {-9, 20.8f}, {-3, 19.4f}, {2, 18.1f}, {10, 16.4f}, {90, 12.1f}};
+  const float (*t)[2] = az < 180 ? UP : DN; // east in the morning, wherever you are
+  int i = 0;
+  while (i < 4 && alt > t[i + 1][0]) {
+    i++;
+  }
+  DAY = mixf(t[i][1], t[i + 1][1], clampf((alt - t[i][0]) / (t[i + 1][0] - t[i][0]), 0, 1));
+}
+
+static void sun(int y0, int y1) {
+  float up = clampf((SALT + 1.5f) / 3, 0, 1) * MDIM;
+  if (up <= 0) {
+    return;
+  }
+  int cx = (int)(SX_ * PW_K), cy = (int)(SY_ * PW_K), R = U(8), G = U(38);
+  uint32_t c = mixc(0xff9440, 0xfff2cf, clampf(SALT / 14, 0, 1)),
+           w = mixc(0xffd9a0, 0xffffff, clampf(SALT / 10, 0, 1));
+  int halo = (int)(up * mixf(120, 205, GOLDEN));
+  for (int y = cy - G < y0 ? y0 : cy - G; y < cy + G && y < y1; y++) {
+    for (int x = cx - G < 0 ? 0 : cx - G; x < cx + G && x < PW_W; x++) {
+      int d = (x - cx) * (x - cx) + (y - cy) * (y - cy), t = 256 - d * 256 / (G * G);
+      if (t <= 0) {
+        continue;
+      }
+      if (d < R * R) {
+        blend(FB + y * PW_W + x, w, (int)(up * (d > (R - PW_K) * (R - PW_K) ? 190 : 255)));
+      } else {
+        blend(FB + y * PW_W + x, c, (t * t >> 8) * halo >> 8);
+      }
+    }
+  }
 }
 
 static void moon(int y0, int y1) {
@@ -2067,6 +2156,9 @@ static void setrow(int row, const char *s, uint32_t now) {
   }
 }
 
+#define GREY(g)                                                                                              \
+  pack((g) & ~7, (g) & ~7, (g) & ~7) // greys that stay grey: the three colours only line up in steps of 8
+
 static void half(const Cell *c, int g, int bot, float sc, float sh,
                  int from) { // one flap leaf; sc = how far it has folded
   int W = c->big ? PW_BIG_W : PW_SML_W, H = c->big ? PW_BIG_H : PW_SML_H, m = H / 2;
@@ -2082,7 +2174,13 @@ static void half(const Cell *c, int g, int bot, float sc, float sh,
     int y = bot ? m + k : m - 1 - k, s = bot ? m + sy : m - 1 - sy;
     uint16_t *d = FC + (c->y + y) * PW_W + c->x;
     float base = (bot ? .86f : 1.f) * sh * (1 - .10f * (float)k / m * (bot ? 1 : -1));
+#if PW_K == 1 // the desk panel turns dark greys blue, so these are darker, and plain
+    int bg = (int)(26 * (bot ? .72f : 1.f) * sh + 1) & ~7;
+    const int gg_ = 0, gb = 0;
+#else
     int bg = (int)(37 * base);
+    const int gg_ = 1, gb = 3;
+#endif
     for (int x = 0; x < W; x++) {
       int edge = (s < H - 1 - s ? s : H - 1 - s) + (x < W - 1 - x ? x : W - 1 - x) < PW_K;
       if (edge) {
@@ -2091,8 +2189,8 @@ static void half(const Cell *c, int g, int bot, float sc, float sh,
       int a = src[s * W + x];
       float q = sh * (bot ? .94f : 1);
       int r = (int)(bg + ((int)((ink >> 16) * q) - bg) * a / 255),
-          gg = (int)(bg + 1 + ((int)((ink >> 8 & 255) * q) - bg - 1) * a / 255),
-          b = (int)(bg + 3 + ((int)((ink & 255) * q) - bg - 3) * a / 255);
+          gg = (int)(bg + gg_ + ((int)((ink >> 8 & 255) * q) - bg - gg_) * a / 255),
+          b = (int)(bg + gb + ((int)((ink & 255) * q) - bg - gb) * a / 255);
       d[x] = pack(r, gg, b);
     }
   }
@@ -2129,7 +2227,7 @@ static void cell(Cell *c, uint32_t now) {
       half(c, nx, 1, -cosf(p * PI), .65f + (p - .5f) * .7f, 0);
     }
   }
-  uint16_t k = pack(9, 10, 11);
+  uint16_t k = PW_K == 1 ? pack(0, 4, 0) : pack(9, 10, 11);
   uint16_t pin = pack(120, 124, 128);
   for (int j = 0; j < PW_K; j++) {
     uint16_t *m = FC + (c->y + H / 2 - (PW_K + 1) / 2 + j) * PW_W + c->x;
@@ -2587,9 +2685,9 @@ static void text(uint32_t now, int all) {
 
 static void backdrop(void) {
   for (int y = PW_SKY; y < PW_H; y++) {
-    int k = (y - PW_SKY) / PW_K, g = k < 2 ? 92 - k * 20 : 44 - k * 10 / 270;
+    int k = (y - PW_SKY) / PW_K, g = k < 2 ? 92 - k * 20 : (PW_K == 1 ? 33 : 44) - k * 10 / 270;
     for (int x = 0; x < PW_W; x++) {
-      FC[y * PW_W + x] = pack(g, g + 2, g + 5);
+      FC[y * PW_W + x] = PW_K == 1 ? GREY(g) : pack(g, g + 2, g + 5);
     }
   }
   for (int r = 0; r < ROWS; r++) {
@@ -2597,7 +2695,7 @@ static void backdrop(void) {
         x0 = (PW_W - (n * w + (n - 1) * gp)) / 2;
     for (int y = RYK(r) - U(3); y < RYK(r) + h + U(3); y++) {
       for (int x = x0 - U(3); x < PW_W - x0 + U(3); x++) {
-        FC[y * PW_W + x] = pack(12, 13, 15);
+        FC[y * PW_W + x] = PW_K == 1 ? GREY(8) : pack(12, 13, 15);
       }
     }
   }
@@ -2919,7 +3017,7 @@ void pw_drag(float dx) {
   tdrag = T0;
 }
 
-static Pt BL[60][3];
+static Pt BL[110][3];
 static int nbl, ymin, ymax;
 
 static void plane_band(int k) {
@@ -2982,6 +3080,26 @@ static void plane_band(int k) {
   }
 }
 
+static float GEAR; // 0 wheels up, 1 down
+
+// one white streak, getting wider and fainter
+static void trail(float x0, float y0, float x1, float y1, float w, float k) {
+  float dx = x1 - x0;
+  int st = dx < 0 ? -1 : 1;
+  for (int X = (int)x0; X >= 0 && X < PW_W && (X - x1) * st < 0; X += st) {
+    float t = (X - x0) / dx, y = y0 + (y1 - y0) * t, h = w * (.35f + t * 1.5f),
+          a = k * clampf(t * 9, 0, 1) * (1 - t * .55f);
+    for (int Y = (int)(y - h); Y <= y + h; Y++) {
+      if (Y >= 0 && Y < PW_SKY) {
+        float e = (Y + .5f - y) / h;
+        if (e * e < 1) {
+          blend(FB + Y * PW_W + X, CLOUD, (int)(a * (1 - e * e) * 255));
+        }
+      }
+    }
+  }
+}
+
 static void sky_band(int core) {
   (void)core;
   uint32_t now = T0;
@@ -3016,13 +3134,16 @@ static void sky_band(int core) {
         }
       }
     }
+    sun(y0, y1);
     moon(y0, y1);
     float s = now * .001f;
     int op = (int)(mixf(225, 120, NIGHT));
     for (int i = 0; i < 3; i++) {
       float sp = 9 + i * 3, w = 272 + 170;
       float x = fmodf(s * sp + i * 150, w);
-      cloud(i, dirn > 0 ? x - 165 : 272 - x, 8 + i * 34 + PW_TALL / 3, op * (5 + i) / 9, y0, y1);
+      cloud(i, dirn > 0 ? x - 165 : 272 - x,
+            8 + i * 34 + PW_TALL / 3 + (int)(smooth(.55f, 1, HIGH) * (116 - i * 26 + PW_TALL * .6f)),
+            op * (5 + i) / 9, y0, y1);
     }
     if (wx) {
       for (int i = 0; i < 5; i++) {
@@ -3055,7 +3176,16 @@ void pw_tick(uint32_t now) {
   if (listed) {
     return;
   }
-  if (skyH != HOUR) {
+  if (SALT < -90) {
+    DAY = HOUR;
+  }
+  GOLDEN = SALT < -90 ? 0
+                      : clampf(1 - fabsf(SALT - 3) / 9, 0, 1) * (wx == PW_CLEAR   ? 1
+                                                                 : wx == PW_CLOUD ? .4f
+                                                                                  : 0);
+  int alt = mode == 0 && nS && !isanta(F.type) ? F.alt_ft : 0; // 0: not a plane that's up there right now
+  HIGH += ((alt > 0 ? clampf(alt / 38000.f, 0, 1) : .3f) - HIGH) * .05f;
+  if (skyH != DAY || fabsf(skyHigh - HIGH) > .012f) {
     mksky();
   }
   storm(now);
@@ -3133,7 +3263,7 @@ void pw_tick(uint32_t now) {
     }
     DIRN = dirn;
     zoom += (zoomt - zoom) * .09f;
-    fit *= 1 + 1.05f * zoom;
+    fit *= (1 + 1.05f * zoom) * (1 - .13f * smooth(.6f, .95f, HIGH));
     float ox = PW_W + off * PW_W * 2.3f + zoom * PW_W * .80f * sinf(s * .38f),
           oy = U(222 + PW_TALL + 3.5f * sinf(s * .9f) + fabsf(off) * -18), cx = S->len * .49f,
           cyy = S->h * .42f;
@@ -3149,12 +3279,15 @@ void pw_tick(uint32_t now) {
     o.y = y3 * fit * pk;                                                                                     \
     o.z = z3 * deep;                                                                                         \
   }
-    float lx = -.30f, ly = .82f, lz = .48f, amb = mixf(.50f, .22f, NIGHT), dif = mixf(.62f, .26f, NIGHT);
+    float side = dirn > 0 ? 1 : -1, lx = mixf(-.30f, clampf((SX_ - 136) / 60, -1, 1) * side * .72f, GOLDEN),
+          ly = mixf(.82f, .42f, GOLDEN), lz = mixf(.48f, .55f, GOLDEN),
+          hl = 1 / sqrtf(lx * lx + ly * ly + (lz + 1) * (lz + 1)), shine = 0, amb = mixf(.50f, .22f, NIGHT),
+          dif = mixf(.62f, .26f, NIGHT);
     if (S->mount == SLEIGH) {
       amb = mixf(.55f, .46f, NIGHT);
       dif = mixf(.66f, .52f, NIGHT);
     } // he brings his own light
-    int team = S->mount == SLEIGH;
+    int team = S->mount == SLEIGH, best = 0;
     for (int i = 0; i < nv; i++) {
       Vtx *v = V + i;
       Pt q;
@@ -3169,8 +3302,15 @@ void pw_tick(uint32_t now) {
             z2 = -v->nx * sy - z1 * cy, y3 = y1 * cp - z2 * sp, z3 = z2 * cp + y1 * sp;
       float d = x2 * lx + y3 * ly + z3 * lz,
             sh = amb + dif * (d > 0 ? d : d * .25f) + (y3 < 0 ? -y3 * .10f : 0);
-      if (i < fusV && d > .93f) {
-        sh += (d - .93f) * 3.2f * (1 - NIGHT);
+      if (!team) { // gloss: brightest where the light would bounce straight at you
+        float g = (x2 * lx + y3 * ly + z3 * (lz + 1)) * hl;
+        if (g > .90f) {
+          sh += (g - .90f) * (i < fusV ? 3.4f : 2) * (1 - NIGHT * .7f) * (1 + GOLDEN);
+        }
+        if (i < fusV && g > shine) {
+          shine = g;
+          best = i;
+        }
       }
       P[i] = (Pt){ox + (dirn > 0 ? q.x : -q.x), oy - q.y, q.z, sh, v->u, v->v};
     }
@@ -3183,10 +3323,33 @@ void pw_tick(uint32_t now) {
     t[1] = (Pt){ox + (dirn > 0 ? q.x : -q.x), oy - q.y, q.z, .9f, 0, 0};                                     \
     PROJ(X2, Y2, Z2, q);                                                                                     \
     t[2] = (Pt){ox + (dirn > 0 ? q.x : -q.x), oy - q.y, q.z, .9f, 0, 0};                                     \
-    if (nbl < 60)                                                                                            \
+    if (nbl < 110)                                                                                           \
       memcpy(BL[nbl++], t, sizeof t);                                                                        \
   }
     nbl = 0;
+    int legs = S->mount <= HIJET, fixed = np == 1 && S->len < 9.6f; // little ones never tuck theirs in
+    float down = legs && (fixed || (alt > 0 && alt < 3500 && F.vs < 200)) ? 1 : 0;
+    GEAR = tr < .1f && off > .5f ? down : GEAR + (down - GEAR) * .05f;
+    if (legs && GEAR > .02f) {
+      float wr = S->h * (S->len > 50 ? .085f : .11f), bot = -S->h * (.5f + .36f * GEAR), sw = wr * .30f;
+      for (int g = 0; g < 3; g++) {
+        float gx = S->len * (!g                 ? .12f
+                             : S->mount == REAR ? .58f
+                             : np == 1          ? .38f
+                                                : .50f),
+              gz = !g ? 0 : (g == 1 ? 1 : -1) * S->w * .66f, gt = gz * .4f, gy = -S->h * .40f;
+        BLADE(gx - sw, gy, gt, gx + sw, gy, gt, gx + sw, bot, gz);
+        BLADE(gx - sw, gy, gt, gx + sw, bot, gz, gx - sw, bot, gz);
+        int two = g && S->len > 44;
+        for (int q = -two; q <= two; q += 2) {
+          for (int h = 0; h < 6; h++) {
+            float a = h * PI / 3, b = a + PI / 3, wx_ = gx + q * wr * 1.15f;
+            BLADE(wx_, bot, gz, wx_ + cosf(a) * wr, bot + sinf(a) * wr, gz, wx_ + cosf(b) * wr,
+                  bot + sinf(b) * wr, gz);
+          }
+        }
+      }
+    }
     {
       int nb = S->n ? 6 : 3;
       float w = S->n ? .13f : .16f;
@@ -3250,6 +3413,18 @@ void pw_tick(uint32_t now) {
       ymin = (int)clampf(lo - 2, 0, PW_SSH);
       ymax = (int)clampf(hi + 2, 0, PW_SSH);
     }
+    int m = S->mount, jet = m == WING || m == REAR || m == HIJET;
+    float ice = smooth(26000, 31000, (float)alt) * mixf(.80f, .34f, NIGHT) * (1 - fabsf(off));
+    if (jet && ice > .02f) {
+      float ez = m == REAR ? S->w * .8f : S->span * (S->n == 4 ? .24f : .165f);
+      for (int e = 1; e >= -1; e -= 2) { // far side first
+        Pt a, b;
+        PROJ(S->len * (m == REAR ? .90f : .62f), -S->h * (m == REAR ? 0 : .42f), e * ez, a);
+        PROJ(S->len * 3.2f, -S->h * .5f, e * ez, b);
+        trail((ox + side * a.x) / 2, (oy - a.y) / 2, (ox + side * b.x) / 2, (oy - b.y) / 2,
+              U(4.2f) * (1 + zoom), ice);
+      }
+    }
     DEAL = ymin / PW_STRIP * PW_STRIP;
     RUN(plane_band);
     // lights: red and green wingtips, blinking beacon and strobes
@@ -3274,6 +3449,19 @@ void pw_tick(uint32_t now) {
       }
     } // stardust
     else {
+      if (GOLDEN > .1f && shine > .97f) { // the sun catching the metal
+        float g = GOLDEN * (.7f + .3f * sinf(s * 1.7f)) * (shine - .97f) * 33;
+        glow(P[best].x / 2, P[best].y / 2, 9 + 4 * zoom, 0xffe2a8, g * .55f);
+        glow(P[best].x / 2, P[best].y / 2, 3, 0xffffff, g);
+      }
+      if (legs && !fixed && GEAR > .3f) {
+        for (int g = 0; g < 2; g++) {
+          PROJ(S->len * (g ? .37f : .115f), -S->h * (g ? .22f : .62f), g ? -S->w * .8f : 0, q);
+          float x = (ox + side * q.x) / 2, y = (oy - q.y) / 2, k = (GEAR - .3f) / .7f;
+          glow(x, y, (g ? 9 : 7) + 6 * NIGHT + 4 * zoom, 0xfff0c8, k * mixf(.6f, .85f, NIGHT));
+          glow(x, y, 2.4f + zoom, 0xffffff, k);
+        }
+      }
       PROJ(tipx, tipy, -tipz, q);
       float ax = (ox + (dirn > 0 ? q.x : -q.x)) / 2, ay = (oy - q.y) / 2;
       glow(ax, ay, 3, dirn > 0 ? 0xff4030 : 0x30ff70, lk);

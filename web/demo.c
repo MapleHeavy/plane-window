@@ -40,5 +40,6 @@ X("km")float km(void){return pw_airport_km(f.from,f.to);}
 X("utc")uint32_t utc(uint32_t local){return pw_airport_utc(f.from,local);}
 _Static_assert(sizeof(PwHop)==18,"the JavaScript writes these by hand");
 X("moon")void moon(uint32_t t,float la,float lo){pw_moon(t,la,lo);}
+X("sunat")void sunat(float alt,float az){pw_sun_at(alt,az,0);}
 X("moonat")void moonat(float ph,float alt,float az){pw_moon_at(ph,alt,az,.92f,-.35f,-.35f,0);}
 X("calm")void calm(int on){pw_calm(on);}

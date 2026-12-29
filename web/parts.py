@@ -10,10 +10,17 @@ p{margin:0 0 12px;max-width:62ch}.m{color:var(--mute);font-size:15px}b{font-weig
 main{overflow-x:clip;max-width:1040px;margin:auto;padding:0 16px 40px;display:grid;grid-template-columns:464px minmax(0,1fr);gap:0 48px;align-items:start}
 .intro{grid-column:2;padding-top:16px}#win{grid-column:1;grid-row:1/span 2}.ctl{grid-column:2}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.intro,.ctl,#win{grid-column:1;grid-row:auto}.intro{padding-top:4px}}
-#win{position:relative;width:464px;height:676px;justify-self:center;margin:12px 0}
-@media(min-width:861px){#win{position:sticky;top:8px}}
-@media(max-width:500px){#win{left:50%;transform:translateX(-50%);justify-self:start;margin:-22px 0 4px}}
-#win svg{position:absolute;inset:0}#glass{position:absolute;left:81px;top:83px;width:302px;height:510px;background:#050607}
+/* The printed case, drawn to size from the print files at 0.198 mm a pixel: body 106 x 166 mm, slim ring, new stand. */
+#win{--s:.8;position:relative;width:calc(535px*var(--s));height:calc(878px*var(--s));justify-self:center;margin:12px 0}
+@media(min-width:861px){#win{position:sticky;top:12px}}
+@media(max-width:500px){#win{--s:.7;margin:14px 0 4px}}@media(max-width:380px){#win{--s:.56}}
+.case{position:absolute;left:0;top:0;width:535px;height:878px;transform:scale(var(--s));transform-origin:0 0}
+.case i{position:absolute;display:block}
+.body{inset:0 0 40px;border-radius:81px;background:linear-gradient(160deg,#efece4,#e2dfd5 45%,#d3cfc4);box-shadow:inset 3px 3px 5px #fbf9f4,inset -4px -5px 9px #b4afa3,0 26px 40px -12px rgba(0,0,0,.38)}
+.ring{left:61.5px;top:81px;width:412px;height:616px;border-radius:150px;background:linear-gradient(165deg,#a2a4a7,#8b8d91 40%,#75777b);box-shadow:inset 3px 4px 5px #c3c5c8,inset -4px -5px 8px #5b5d61,0 5px 9px rgba(70,64,52,.42)}
+.lip{left:128px;top:146px;width:279px;height:486px;border-radius:84px;background:linear-gradient(#4f5155,#7e8084 60%,#a5a7aa)}
+.stand{left:25px;top:747px;width:485px;height:131px;border-radius:16px 16px 12px 12px;background:linear-gradient(#3b3d41,#26282b 14%,#1b1c1f);box-shadow:inset 0 2px 1px #5a5c61,0 -5px 8px -3px rgba(60,54,42,.45),0 22px 26px -10px rgba(0,0,0,.5)}
+#glass{position:absolute;left:116.5px;top:134px;width:302px;height:510px;background:#050607}
 #glass canvas{position:absolute;left:15px;top:15px;width:272px;height:480px;touch-action:pan-y;cursor:grab}
 #off{position:absolute;inset:0;background:#030303;border:0;padding:0;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .9s}#off.on{opacity:1;pointer-events:auto}
 .k{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -28,8 +35,8 @@ details>.x{padding:0 0 22px}.folds{margin:20px 0 14px}h1,h2{text-wrap:balance}.x
 .lb label{display:block!important}.lb .btn{min-width:0}#lb{max-width:460px}label{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
 '''
 FONT='<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500&display=swap">'
-WIN='''<div id="win"><svg viewBox="0 0 464 676" aria-hidden="true"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#9fa4a8"/><stop offset=".5" stop-color="#d9dbdc"/><stop offset="1" stop-color="#fafafa"/></linearGradient></defs><path id="o" fill="#eceded"/><path id="n" fill="url(#a)"/></svg>
-<div id="glass"><canvas id="c" width="272" height="480" role="img" aria-label="A 3D plane flying above a split-flap board with its route and details"></canvas><button id="off" type="button" tabindex="-1" aria-label="Asleep. Tap to wake"></button></div></div>'''
+WIN='''<div id="win"><div class="case"><i class="body"></i><i class="ring"></i><i class="lip"></i>
+<div id="glass"><canvas id="c" width="272" height="480" role="img" aria-label="A 3D plane flying above a split-flap board with its route and details"></canvas><button id="off" type="button" tabindex="-1" aria-label="Asleep. Tap to wake"></button></div><i class="stand"></i></div></div>'''
 CTRL='''<p id="st" class="m" role="status"></p>
 <h2>Try it</h2><p>Swipe the board to change modes, tap the plane for a close-up, or pull the shade down.</p><div class="k" id="b"></div>
 <div class="folds"><details name="demo" open><summary>Send a plane over</summary><div class="x"><div class="k" id="f"></div></div></details>

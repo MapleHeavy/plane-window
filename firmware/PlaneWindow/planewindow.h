@@ -68,11 +68,14 @@ void pw_hour(float h); // local time, 0 to 24
 void pw_moon(uint32_t utc, float lat,
              float lon); // the real moon: call it about once a minute. Never called, no moon
 void pw_moon_at(float phase, float alt, float az, float bx, float by, float tilt,
-                int south);    // or one of your own: phase 0 new to 180 full, bx and by point at the sun
-float pw_moon_now(float *alt); // how much of it is lit, 0 to 1, and how high it is
-void pw_calm(int on);          // no flicker when lightning strikes
-void pw_zoom(void);            // tap: close-up, tap again to go back
-void pw_drag(float dx);        // finger drag spins the plane
+                int south); // or one of your own: phase 0 new to 180 full, bx and by point at the sun
+void pw_sun_at(
+    float alt, float az,
+    int south); // where the sun is, which then sets the light instead of pw_hour. pw_moon does this too
+float pw_moon_now(float *alt);               // how much of it is lit, 0 to 1, and how high it is
+void pw_calm(int on);                        // no flicker when lightning strikes
+void pw_zoom(void);                          // tap: close-up, tap again to go back
+void pw_drag(float dx);                      // finger drag spins the plane
 void pw_cores(void (*run)(void (*fn)(int))); // optional: runs fn(0) and fn(1) at the same time on two cores
 void pw_tick(uint32_t ms);                   // draw one frame
 #define PW_LIST_TOP (56 * PW_K)

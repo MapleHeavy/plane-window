@@ -13,10 +13,17 @@ p{margin:0 0 12px;max-width:62ch}.m{color:var(--mute);font-size:15px}b{font-weig
 main{overflow-x:clip;max-width:1040px;margin:auto;padding:0 16px 40px;display:grid;grid-template-columns:464px minmax(0,1fr);gap:0 48px;align-items:start}
 .intro{grid-column:2;padding-top:16px}#win{grid-column:1;grid-row:1/span 2}.ctl{grid-column:2}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.intro,.ctl,#win{grid-column:1;grid-row:auto}.intro{padding-top:4px}}
-#win{position:relative;width:464px;height:676px;justify-self:center;margin:12px 0}
-@media(min-width:861px){#win{position:sticky;top:8px}}
-@media(max-width:500px){#win{left:50%;transform:translateX(-50%);justify-self:start;margin:-22px 0 4px}}
-#win svg{position:absolute;inset:0}#glass{position:absolute;left:81px;top:83px;width:302px;height:510px;background:#050607}
+/* The printed case, drawn to size from the print files at 0.198 mm a pixel: body 106 x 166 mm, slim ring, new stand. */
+#win{--s:.8;position:relative;width:calc(535px*var(--s));height:calc(878px*var(--s));justify-self:center;margin:12px 0}
+@media(min-width:861px){#win{position:sticky;top:12px}}
+@media(max-width:500px){#win{--s:.7;margin:14px 0 4px}}@media(max-width:380px){#win{--s:.56}}
+.case{position:absolute;left:0;top:0;width:535px;height:878px;transform:scale(var(--s));transform-origin:0 0}
+.case i{position:absolute;display:block}
+.body{inset:0 0 40px;border-radius:81px;background:linear-gradient(160deg,#efece4,#e2dfd5 45%,#d3cfc4);box-shadow:inset 3px 3px 5px #fbf9f4,inset -4px -5px 9px #b4afa3,0 26px 40px -12px rgba(0,0,0,.38)}
+.ring{left:61.5px;top:81px;width:412px;height:616px;border-radius:150px;background:linear-gradient(165deg,#a2a4a7,#8b8d91 40%,#75777b);box-shadow:inset 3px 4px 5px #c3c5c8,inset -4px -5px 8px #5b5d61,0 5px 9px rgba(70,64,52,.42)}
+.lip{left:128px;top:146px;width:279px;height:486px;border-radius:84px;background:linear-gradient(#4f5155,#7e8084 60%,#a5a7aa)}
+.stand{left:25px;top:747px;width:485px;height:131px;border-radius:16px 16px 12px 12px;background:linear-gradient(#3b3d41,#26282b 14%,#1b1c1f);box-shadow:inset 0 2px 1px #5a5c61,0 -5px 8px -3px rgba(60,54,42,.45),0 22px 26px -10px rgba(0,0,0,.5)}
+#glass{position:absolute;left:116.5px;top:134px;width:302px;height:510px;background:#050607}
 #glass canvas{position:absolute;left:15px;top:15px;width:272px;height:480px;touch-action:pan-y;cursor:grab}
 #off{position:absolute;inset:0;background:#030303;border:0;padding:0;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .9s}#off.on{opacity:1;pointer-events:auto}
 .k{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -38,7 +45,6 @@ nav{position:relative;max-width:1040px;margin:auto;padding:14px 16px;display:fle
 .flap{display:inline-flex;gap:3px;flex-wrap:wrap;margin:0 0 14px}.flap i{font:600 30px/46px "Barlow Condensed",sans-serif;font-style:normal;width:32px;text-align:center;border-radius:3px;color:#f3f1ea;background:linear-gradient(#26292e 49%,#0b0c0d 49%,#0b0c0d 52%,#1f2226 52%)}
 .note{border-left:0;background:rgba(242,194,48,.16);padding:12px 16px;border-radius:8px;max-width:62ch}.band.y .note{background:rgba(0,0,0,.1)}.band.dk{background:#0f1115}.band.w .btn:not(.y),.band.w .k .btn:not(.y){border-color:currentColor}h2.flap{line-height:1}.faq,.wide{max-width:760px}.band details{max-width:760px}.band .g+details{margin-top:28px}.two{align-items:start}esp-web-install-button:not(:defined) .note{display:none}
 code{font:15px ui-monospace,monospace;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;max-width:640px}td{padding:9px 12px 9px 0;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent);vertical-align:top}td:first-child{white-space:nowrap;font-weight:500;padding-right:20px}@media(max-width:560px){td{display:block;padding:2px 0 10px;border:0}td:first-child{border-top:1px solid color-mix(in srgb,currentColor 22%,transparent);padding:10px 0 0}}
-@media(max-width:500px){#win{margin-top:0}}
 .win{list-style:none;padding:0!important;margin:0;max-width:none!important;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr));gap:22px 18px}.win li{margin:0;display:flex;flex-direction:column}.win img{width:100%;height:auto}.win b{font-weight:600;margin-top:8px}.win span{font-size:15px;opacity:.8;flex:1}.win a{min-height:44px;display:inline-flex;align-items:center;align-self:flex-start}.metal{margin-top:44px;align-items:center}.metal img{width:100%;max-width:430px;height:auto}
 esp-web-install-button button{min-height:52px;padding:0 24px;border:0;border-radius:6px;background:#1b1f25;color:#fff;font:600 21px "Barlow Condensed",sans-serif;cursor:pointer}
 </style></head><body>
@@ -46,8 +52,8 @@ esp-web-install-button button{min-height:52px;padding:0 24px;border:0;border-rad
 <script>{const m=matchMedia("(max-width:860px)"),d=document.getElementById("menu"),f=()=>d.open=!m.matches;f();m.addEventListener("change",f);d.addEventListener("click",e=>{if(m.matches&&e.target.closest("a"))d.open=false})}</script>
 <main><div class="intro"><h1>See who's flying over you</h1><p>An airplane window for your desk. It finds the planes overhead, paints them in 3D and flips up where they're headed, like the old airport boards.</p>
 <div class="k"><a class="btn y" href="#make">Make one</a><a class="btn" href="/live/">Use it on your phone</a></div></div>
-<div id="win"><svg viewBox="0 0 464 676" aria-hidden="true"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#9fa4a8"/><stop offset=".5" stop-color="#d9dbdc"/><stop offset="1" stop-color="#fafafa"/></linearGradient></defs><path id="o" fill="#eceded"/><path id="n" fill="url(#a)"/></svg>
-<div id="glass"><canvas id="c" width="272" height="480" role="img" aria-label="A 3D plane flying above a split-flap board with its route and details"></canvas><button id="off" type="button" tabindex="-1" aria-label="Asleep. Tap to wake"></button></div></div>
+<div id="win"><div class="case"><i class="body"></i><i class="ring"></i><i class="lip"></i>
+<div id="glass"><canvas id="c" width="272" height="480" role="img" aria-label="A 3D plane flying above a split-flap board with its route and details"></canvas><button id="off" type="button" tabindex="-1" aria-label="Asleep. Tap to wake"></button></div><i class="stand"></i></div></div>
 <div class="ctl"><p id="st" class="m" role="status"></p>
 <h2>Try it</h2><p>Swipe the board to change modes, tap the plane for a close-up, or pull the shade down.</p><div class="k" id="b"></div>
 <div class="folds"><details name="demo" open><summary>Send a plane over</summary><div class="x"><div class="k" id="f"></div></div></details>
@@ -828,18 +834,6 @@ function PlaneWindow(wasm, opt) {
   const $ = (i) => document.getElementById(i),
     none = () => 0,
     now0 = new Date();
-  const sup = (a, b, cx, cy) => {
-    let d = '';
-    for (let i = 0; i <= 160; i++) {
-      const t = (i * Math.PI) / 80,
-        p = (v) => Math.sign(v) * Math.abs(v) ** (2 / 4.5);
-      d +=
-        (i ? 'L' : 'M') + (cx + a * p(Math.cos(t))).toFixed(1) + ' ' + (cy + b * p(Math.sin(t))).toFixed(1);
-    }
-    return d + 'Z';
-  };
-  $('o').setAttribute('d', sup(231, 337, 232, 338));
-  $('n').setAttribute('d', sup(208, 314, 232, 338));
   $('glass').style.clipPath = 'inset(20.15px 19.7px round 75.8px)'; // the hole in the real case: 262.6 x 469.7, a little inside the picture
   // label, callsign, type, from, to, from city, to city, feet, knots, heading, km away, look toward, tail, built, seen
   const A = [
@@ -1498,6 +1492,8 @@ function PlaneWindow(wasm, opt) {
         const d = new Date(now0);
         d.setHours(0, T[hr][1] * 60, 0, 0);
         mo ? X.moonat([0, 38, 90, 176][mo], 46, 150) : X.moon((d / 1000) >>> 0, 43.65, -79.38);
+        const at = [0, [2, 118], [42, 180], [2, 242], [-40, 0]][hr]; // the sun for the time you picked, or the real one
+        if (at) X.sunat(...at);
       }; // the real one over Toronto, or one to look at
       chips(
         'h',
