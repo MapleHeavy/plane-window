@@ -20,4 +20,10 @@ for (const x of ['', '{}', 'nope', '[]', 'null', '{"app":"Plane Window"}', '{"ap
 const evil = B.restore(JSON.stringify({ app: 'Plane Window', flights: [null, 5, {}, { date: '2026-02-30' }, { date: '2025-02-03', tail: '<img src=x onerror=alert(1)>', from: '=1+1', minutes: 1e9, flight: '"><script>' }], planes: [null, ['x'], ['<b>', 'B738', 1, 5, 6]], types: 7 })); eq('junk in a backup is cleaned', evil.flights.concat(evil.planes, evil.kinds), [[20250203, 'IMGSRCXON', '', '', '', 0, 'SCRIPT'], ['B', 'B738', 1, 5, 6, 0]]);
 want('not a spreadsheet we know', B.fromCsv('a,b,c\n1,2,3') === null); eq('sort, blanks last', [B.order([3, 0, 1, 2], x => x, 0), B.order([3, 0, 1, 2], x => x, 1), B.order(['b', '', 'a'], x => x, 1)], [[1, 2, 3, 0], [3, 2, 1, 0], ['b', 'a', '']]);
 eq('ties go newest first', B.order([[1, 'a'], [1, 'b'], [0.5, 'c']], x => x[0], 0).map(x => x[1]).join(''), 'cba');
+const real = (r, t) => r === 'W1' && t === 'GL7T' ? 'B38M' : r === 'W2' && t === 'RC3' ? 'BCS3' : t, day1 = 1790000000;
+{ const F = B.retype([['A', 'B38M', 3, day1, day1 + 9, 0], ['W1', 'GL7T', 1, day1 + 50, day1 + 50, 0], ['Z', 'A320', 1, day1 + 90, day1 + 90, 0]], [['B38M', 'A', 1, day1, 0], ['GL7T', 'W1', 1, day1 + 50, 0], ['A320', 'Z', 1, day1 + 90, 0]], real);
+  eq('a type you only had by mistake goes, and later numbers move up', [F.planes[1][1], F.kinds, F.changed], ['B38M', [['B38M', 'A', 2, day1, 0], ['A320', 'Z', 1, day1 + 90, 0]], 1]); eq('doing it again changes nothing', B.retype(F.planes, F.kinds, real), { ...F, changed: 0 }); }
+{ const F = B.retype([['W1', 'GL7T', 1, day1, day1, 0], ['G', 'GL7T', 1, day1 + 70, day1 + 70, 1]], [['GL7T', 'W1', 2, day1, 0]], real);
+  eq('a real one seen later takes over, and the right type goes in where it was seen', F.kinds, [['B38M', 'W1', 1, day1, 0], ['GL7T', 'G', 1, day1 + 70, 0]]); }
+{ const K = [['B38M', 'A', 1, day1, 0]], F = B.retype([['A', 'B38M', 1, day1, day1, 0], ['Q', '', 1, day1, day1, 0]], K, real); eq('nothing wrong, nothing touched', [F.kinds, F.changed], [K, 0]); }
 console.log('book', ok, 'passed', bad, 'failed');
