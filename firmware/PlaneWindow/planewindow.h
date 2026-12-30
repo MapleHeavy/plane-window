@@ -35,10 +35,10 @@ typedef struct {
   int alt_ft, kts, heading;
   float dist_km;
   int bearing;                // where to look, from you
-  char reg[10];               // tail number, "C-FABC", empty if unknown
+  char reg[12];               // tail number, "C-FABC", empty if unknown. The longest are 10, "HP-9921CMP"
   int built, age;             // year and age, 0 if unknown
   int seen;                   // sightings counted on this device
-  char flew[12], flew_on[14]; // your own log: "18 AUG 26", "ZRH>YYZ"; empty if never flown
+  char flew[12], flew_on[14]; // your own log: "12 JUN 26", "YYZ>CDG"; empty if never flown
   int times, rare;            // times you flew it; 1 = rare visitor, 2 = famous, 3 = Nomadic
   char cat[4];                // ADS-B category, "A3"; picks a shape when the type is unknown
   int emerg;                  // 7700 emergency, 7600 lost radio, 7500 hijack, otherwise 0
@@ -135,7 +135,7 @@ int pw_fix_type(PwFlight *f); // call it on every plane as it comes in: the publ
 // Your favourite plane: one tail number, and what was last known about it. Keep it between looks, and save it
 // so it's still there after a restart.
 typedef struct {
-  char reg[10], type[6],
+  char reg[12], type[6],
       callsign[10];    // the tail you picked, and its type and flight number once it has been seen
   char near[4];        // the airport it was at, or low and close to, when last seen. Empty out in the open
   char from[4], to[4]; // its route, if you looked one up for that flight number. A new flight number or a

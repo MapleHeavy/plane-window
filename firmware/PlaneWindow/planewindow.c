@@ -1094,7 +1094,7 @@ static int chi(char c) {
 }
 
 static float DIRN = 1;
-static char REG[10];
+static char REG[12];
 // Name on the side. A leading ^ makes it billboard size, and a | switches to the second tail colour (FED|EX).
 static const char *TTL;
 static int TN, TSP;
@@ -2664,7 +2664,7 @@ static void text(uint32_t now, int all) {
   } else if (cityside == 4) {
     snprintf(b, 40, "FLEW %s", F.flew);
   } else if (cityside > 1 && F.reg[0]) {
-    snprintf(b, 40, "TAIL %s", F.reg);
+    snprintf(b, 40, strlen(F.reg) > 9 ? "%s" : "TAIL %s", F.reg); // a row holds 14
   } else if (isanta(F.type)) {
     snprintf(b, 40, "%s", cityside ? "TO YOUR ROOF" : "FROM NORTHPOLE");
   } else if (F.from[0] && F.to[0]) {
@@ -3398,19 +3398,19 @@ void pw_tick(uint32_t now) {
     {
       const Shape *oS = S;
       const Livery *oL = L;
-      char oR[10];
+      char oR[12];
       float oD = DIRN;
-      memcpy(oR, REG, 10);
+      memcpy(oR, REG, sizeof REG);
       S = nS;
       L = nL;
       DIRN = nd;
-      memcpy(REG, F.reg, 10);
-      REG[9] = 0;
+      memcpy(REG, F.reg, sizeof REG);
+      REG[11] = 0;
       bake(U(26));
       S = oS;
       L = oL;
       DIRN = oD;
-      memcpy(REG, oR, 10);
+      memcpy(REG, oR, sizeof REG);
     }
     if (t >= 1 && bakerow >= BAKEROWS) {
       Tex *x = TX;
@@ -3418,8 +3418,8 @@ void pw_tick(uint32_t now) {
       TB = x;
       S = nS;
       L = nL;
-      memcpy(REG, F.reg, 10);
-      REG[9] = 0;
+      memcpy(REG, F.reg, sizeof REG);
+      REG[11] = 0;
       dirn = nd;
       build();
       pend = 0;
@@ -4866,9 +4866,9 @@ int pw_airport_near(float lat, float lon, char iata[4], float max_km) {
 }
 
 void pw_fav_set(PwFav *v, const char *reg) {
-  char r[10];
+  char r[12];
   int n = 0;
-  for (; reg && *reg && n < 9; reg++) {
+  for (; reg && *reg && n < 10; reg++) {
     char c = *reg;
     if (c >= 'a' && c <= 'z') {
       c = (char)(c - 32);

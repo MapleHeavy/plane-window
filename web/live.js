@@ -7,10 +7,10 @@
     K = 3,
     $ = (i) => document.getElementById(i),
     now = () => Date.now() / 1000;
+  const EVERY = 30; // seconds between looks. Every look from every phone counts against the site's daily limit
   const DEF = {
     place: '',
     radius: 15,
-    refresh: 15,
     alerts: true,
     chime: false,
     pilot: false,
@@ -141,7 +141,7 @@
     I(64, f.hdg);
     d.setFloat32(p + 68, f.km || 0, true);
     I(72, f.brg);
-    put(p + 76, f.r, 10);
+    put(p + 76, f.r, 12);
     I(88, f.built);
     I(92, f.built ? new Date().getFullYear() - f.built : 0);
     I(96, f.seen);
@@ -874,7 +874,7 @@
     if (!r || now() < t + (r[2] && r[3] ? kmOf(r[2], r[3]) / 850 : 6) * 3600 + 5400 || now() > t + 60 * 86400)
       return null;
     if (ours() && trk?.f.r && cfg.flight === cfg.tripFlight) {
-      r[1] = Book.code(trk.f.r, 9);
+      r[1] = Book.code(trk.f.r, 10);
       r[4] = trk.f.t;
     }
     return log.some((x) => Book.same(x, r)) ? null : r;
@@ -886,20 +886,20 @@
 
   // ---- your favourite plane, wherever it is ------------------------------------------------------------
   // One tail number, asked after every few minutes. What counts as taking off and landing is decided in planewindow.c, the same as on the desk screen.
-  // Its notes are 68 bytes that live here between visits, and get handed to whichever cut of the picture is up before anything is asked of them.
+  // Its notes are 72 bytes that live here between visits, and get handed to whichever cut of the picture is up before anything is asked of them.
   let favB = load0('fav', null),
     nextFav = 0,
     favPop = null; // favPop: its board has taken over for a minute and a half, and what to go back to
   const zone = () => -new Date().getTimezoneOffset() * 60;
   const favIn = () => {
-    const u = new Uint8Array(X.memory.buffer, X.fav(), 68);
+    const u = new Uint8Array(X.memory.buffer, X.fav(), 72);
     u.fill(0);
-    if (Array.isArray(favB) && favB.length === 68) u.set(favB);
-    put(X.favreg(), cfg.fav, 10);
+    if (Array.isArray(favB) && favB.length === 72) u.set(favB);
+    put(X.favreg(), cfg.fav, 12);
     X.favset();
   };
   const favOut = () => {
-    favB = [...new Uint8Array(X.memory.buffer, X.fav(), 68)];
+    favB = [...new Uint8Array(X.memory.buffer, X.fav(), 72)];
     keep('fav', favB);
   };
   const favGet = () => {
@@ -908,18 +908,18 @@
       d = new DataView(X.memory.buffer);
     return {
       reg: str(p),
-      type: str(p + 10),
-      cs: str(p + 16),
-      near: str(p + 26),
-      from: str(p + 30),
-      to: str(p + 34),
-      air: d.getUint8(p + 38),
-      seen: d.getUint32(p + 56, true),
-      since: d.getUint32(p + 60, true),
+      type: str(p + 12),
+      cs: str(p + 18),
+      near: str(p + 28),
+      from: str(p + 32),
+      to: str(p + 36),
+      air: d.getUint8(p + 40),
+      seen: d.getUint32(p + 60, true),
+      since: d.getUint32(p + 64, true),
     };
   };
   const setFav = (v) => {
-    cfg.fav = Book.code(v, 9);
+    cfg.fav = Book.code(v, 10);
     saveCfg();
     nextFav = 0;
     favPop = null;
@@ -959,8 +959,8 @@
     if (air && !favGet().from) {
       const q = { cs, la: o.lat, lo: o.lon };
       if ((await addRoute(q)) && cfg.fav === reg && favGet().cs === cs) {
-        put(X.fav() + 30, q.from, 4);
-        put(X.fav() + 34, q.to, 4);
+        put(X.fav() + 32, q.from, 4);
+        put(X.fav() + 36, q.to, 4);
         favOut();
       }
     } // its route, for the flight number it's using
@@ -1610,7 +1610,7 @@
         m = d.getHours() * 60 + d.getMinutes(),
         a = mins(cfg.sleepFrom),
         b = mins(cfg.sleepTo);
-      return a < b ? m >= a && m < b : m >= a || m < b;
+      return a < b ? m >= a && m < b : a > b && (m >= a || m < b); // the same time twice means never
     };
   const words = (s) => {
     if (shText !== s) shText = s;
@@ -1791,6 +1791,8 @@
       await new Promise((r) => setTimeout(r, 400));
       if (document.hidden || !opened) continue;
       const t = now();
+      // nobody has answered for two minutes, so those planes are long gone
+      if (sky.p.length && t - sky.at > 120 + EVERY) Object.assign(sky, { p: [], cur: null });
       try {
         if (cfg.flight && t >= nextTrack) {
           const ok = await fetchTrack();
@@ -1818,7 +1820,7 @@
         if (now() >= nextSky) {
           const ok = await fetchSky();
           slow = ok ? 0 : Math.min(slow * 2 + 10, 300);
-          nextSky = now() + cfg.refresh + slow;
+          nextSky = now() + EVERY + slow;
         } else if (cfg.alerts && t >= nextEm && t - skyAt > 2 && nextSky - t > 2) {
           await fetchEmergency();
           const hot = (emg && now() - emg.at < 90) || [...codes.values()].some((c) => now() - c.last < 60);
@@ -2071,7 +2073,7 @@
     const was = { ...cfg };
     let v = el.type === 'checkbox' ? el.checked : typeof DEF[k] === 'number' ? +el.value : el.value.trim();
     if (/^(tripFlight|flight|wx|tripFrom|tripTo)$/.test(k)) v = clean(v);
-    if (k === 'fav') v = Book.code(v, 9);
+    if (k === 'fav') v = Book.code(v, 10);
     if (/^(big|line|who|tripCity)$/.test(k)) v = v.toUpperCase();
     cfg[k] = v;
     if (el.type !== 'checkbox' && el.type !== 'date' && el.type !== 'time') el.value = v;

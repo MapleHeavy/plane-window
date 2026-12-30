@@ -266,7 +266,7 @@ static void fillPage(int kind) {
     } else {
       c[0] = 0;
     }
-    rows(a, localOk() ? b : "", cfg.city, c, "", "");
+    rows(a, localOk() ? b : "", cfg.city, c, "", sky.fetchedAt && !sky.ok ? "NO SIGNAL" : "");
     if (cfg.pilot && timeOk) {
       long z = time(nullptr);
       snprintf(rowText[4], 16, "%02ld%02ld ZULU", z / 3600 % 24, z / 60 % 60);
@@ -361,7 +361,7 @@ static void fillPage(int kind) {
       long s = daysFrom(y, m, d);
       m = constrain(m, 1, 12);
       strcpy(e, "FLIES");
-      snprintf(g, 16, "%s %d %s", DOW[s % 7], d, MON[m - 1]);
+      snprintf(g, 16, "%s %d %s", DOW[((s % 7) + 7) % 7], d, MON[m - 1]);
     } else if (k.down && k.logged && flip) {
       strcpy(e, "SAVED IN");
       strcpy(g, "YOUR LOGBOOK");
@@ -1068,6 +1068,10 @@ static void netLoop(void *) {
   wm.setShowInfoUpdate(false);
   wm.setScanDispPerc(true);
   wm.setMinimumSignalQuality(10);
+  wm.setSaveConfigCallback([] { // forgot the password: setting up the Wi-Fi again takes the lock off
+    cfg.pass[0] = 0;
+    saveSettings();
+  });
   if (!wm.autoConnect("PlaneWindow")) {
     portal = true;
   }
@@ -1111,6 +1115,13 @@ static void netLoop(void *) {
       timeOk = true;
     }
     uint32_t now = millis();
+    // nobody has answered for two minutes, so those planes are long gone
+    if (sky.n && now - sky.fetchedAt > 120000 + cfg.refresh * 1000UL) {
+      xSemaphoreTake(lock, portMAX_DELAY);
+      sky.n = 0;
+      sky.have = false;
+      xSemaphoreGive(lock);
+    }
     if (wantLocate || (cfg.lat == 0 && cfg.lon == 0 && (int32_t)(now - nextSky) >= 0)) {
       wantLocate = false;
       if (locate()) {
@@ -1272,9 +1283,8 @@ static bool napTime() {
   if (!cfg.sleepOn || !localOk()) {
     return false;
   }
-  int m = localMin();
-  return cfg.sleepFrom < cfg.sleepTo ? m >= cfg.sleepFrom && m < cfg.sleepTo
-                                     : m >= cfg.sleepFrom || m < cfg.sleepTo;
+  int m = localMin(), a = cfg.sleepFrom, b = cfg.sleepTo;
+  return a < b ? m >= a && m < b : a > b && (m >= a || m < b); // the same time twice means never
 }
 
 void loop() {

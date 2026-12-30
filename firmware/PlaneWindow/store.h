@@ -7,7 +7,7 @@
 
 struct Flown {
   uint32_t date;
-  char reg[10], from[4], to[4], type[5], fl[8];
+  char reg[12], from[4], to[4], type[5], fl[8];
   uint16_t min;
 }; // date = 20250704, min = minutes in the air, 0 if unknown, fl = flight number
 
@@ -18,7 +18,7 @@ static volatile uint32_t bookRev =
     1; // goes up whenever the logbook changes behind the page you're looking at
 
 struct Seen {
-  char reg[10], type[5];
+  char reg[12], type[5];
   uint8_t special;
   uint16_t count;
   uint32_t first, last;
@@ -30,7 +30,7 @@ static bool seenDirty = false;
 static uint32_t seenSaved = 0;
 
 struct Kind {
-  char type[5], reg[10];
+  char type[5], reg[12];
   uint8_t special;
   uint16_t planes;
   uint32_t first;
@@ -181,6 +181,43 @@ struct SeenAt {
   Seen s;
 };
 
+// How both lists were laid out when a tail number stopped at 9 letters. Only read, then written the new way.
+struct Seen9 {
+  char reg[10], type[5];
+  uint8_t special;
+  uint16_t count;
+  uint32_t first, last;
+
+  Seen now() const {
+    Seen s = {};
+    memcpy(s.reg, reg, 9);
+    memcpy(s.type, type, 4);
+    s.special = special;
+    s.count = count;
+    s.first = first;
+    s.last = last;
+    return s;
+  }
+};
+
+struct SeenAt9 {
+  uint16_t at;
+  Seen9 s;
+};
+
+struct Kind9 {
+  char type[5], reg[10];
+  uint8_t special;
+  uint16_t planes;
+  uint32_t first;
+};
+
+static void dropOld(const char *name) {
+  if (LittleFS.exists(name)) {
+    LittleFS.remove(name);
+  }
+}
+
 static bool seenWrite() {
   SeenAt *b = (SeenAt *)heap_caps_calloc(MAXS, sizeof(SeenAt), MALLOC_CAP_SPIRAM);
   if (!b) {
@@ -193,34 +230,76 @@ static bool seenWrite() {
       b[n++].s = seen[i];
     }
   }
-  bool ok = writeAll("/seen2.bin", b, n * sizeof(SeenAt));
+  bool ok = writeAll("/seen3.bin", b, n * sizeof(SeenAt));
   heap_caps_free(b);
-  if (ok && LittleFS.exists("/seen.bin")) {
-    LittleFS.remove("/seen.bin");
+  if (ok) {
+    dropOld("/seen.bin");
+    dropOld("/seen2.bin");
   }
   return ok;
 }
 
-static void seenRead() { // older firmware wrote all 4096 to seen.bin
-  File f = LittleFS.open("/seen2.bin", "r");
-  if (!f) {
-    if (!readAll("/seen.bin", seen, MAXS * sizeof(Seen))) {
-      memset(seen, 0, MAXS * sizeof(Seen));
+static void seenRead() { // seen2.bin has the shorter tails, and seen.bin before it wrote all 4096
+  memset(seen, 0, MAXS * sizeof(Seen));
+  File f;
+  if (LittleFS.exists("/seen3.bin") && (f = LittleFS.open("/seen3.bin", "r"))) {
+    SeenAt e;
+    while (f.read((uint8_t *)&e, sizeof e) == sizeof e) {
+      if (e.at < MAXS) {
+        seen[e.at] = e.s;
+      }
     }
+  } else if (LittleFS.exists("/seen2.bin") && (f = LittleFS.open("/seen2.bin", "r"))) {
+    SeenAt9 e;
+    while (f.read((uint8_t *)&e, sizeof e) == sizeof e) {
+      if (e.at < MAXS) {
+        seen[e.at] = e.s.now();
+      }
+    }
+    seenDirty = true;
+  } else if (LittleFS.exists("/seen.bin") && (f = LittleFS.open("/seen.bin", "r"))) {
+    Seen9 e;
+    for (int i = 0; i < MAXS && f.read((uint8_t *)&e, sizeof e) == sizeof e; i++) {
+      seen[i] = e.now();
+    }
+    seenDirty = true;
+  }
+  if (f) {
+    f.close();
+  }
+}
+
+static bool kindWrite() {
+  bool ok = writeAll("/types2.bin", kinds, MAXK * sizeof(Kind));
+  if (ok) {
+    dropOld("/types.bin");
+  }
+  return ok;
+}
+
+static void kindRead() { // types.bin has the shorter tails
+  if (LittleFS.exists("/types2.bin") && readAll("/types2.bin", kinds, MAXK * sizeof(Kind))) {
     return;
   }
-  SeenAt e;
-  while (f.read((uint8_t *)&e, sizeof e) == sizeof e) {
-    if (e.at < MAXS) {
-      seen[e.at] = e.s;
+  memset(kinds, 0, MAXK * sizeof(Kind));
+  File f;
+  if (LittleFS.exists("/types.bin") && (f = LittleFS.open("/types.bin", "r"))) {
+    Kind9 e;
+    for (int i = 0; i < MAXK && f.read((uint8_t *)&e, sizeof e) == sizeof e; i++) {
+      memcpy(kinds[i].type, e.type, 4);
+      memcpy(kinds[i].reg, e.reg, 9);
+      kinds[i].special = e.special;
+      kinds[i].planes = e.planes;
+      kinds[i].first = e.first;
     }
+    f.close();
+    seenDirty = true;
   }
-  f.close();
 }
 
 static void storeBegin() {
   LittleFS.begin(true);
-  for (const char *n : {"/flights.txt", "/seen.bin", "/seen2.bin", "/types.bin"}) {
+  for (const char *n : {"/flights.txt", "/seen.bin", "/seen2.bin", "/seen3.bin", "/types.bin", "/types2.bin"}) {
     rescue(n);
   }
   flown = (Flown *)heap_caps_calloc(MAXF, sizeof(Flown), MALLOC_CAP_SPIRAM);
@@ -230,14 +309,12 @@ static void storeBegin() {
     return;
   }
   seenRead();
-  if (!readAll("/types.bin", kinds, MAXK * sizeof(Kind))) {
-    memset(kinds, 0, MAXK * sizeof(Kind));
-  }
+  kindRead();
   for (int i = 0; i < MAXS; i++) {
-    seen[i].reg[9] = seen[i].type[4] = 0;
+    seen[i].reg[11] = seen[i].type[4] = 0;
   }
   for (nKind = 0; nKind < MAXK && kinds[nKind].type[0]; nKind++) {
-    kinds[nKind].type[4] = kinds[nKind].reg[9] = 0;
+    kinds[nKind].type[4] = kinds[nKind].reg[11] = 0;
   }
   if (retype()) {
     seenDirty = true;
@@ -249,7 +326,7 @@ static void seenSave(bool force) {
     return;
   }
   uint32_t t = millis();
-  if (seenWrite() && writeAll("/types.bin", kinds, MAXK * sizeof(Kind))) {
+  if (seenWrite() && kindWrite()) {
     seenDirty = false;
   }
   seenSaved = millis();
@@ -534,7 +611,7 @@ static bool spottedLoad(char *b) { // replaces what's there, so the settings pag
     while (k < 7 && l) {
       c[k++] = field(l);
     }
-    char reg[10], type[5];
+    char reg[12], type[5];
     if (k == 7 && !strcmp(c[0], "S")) {
       keepChars(reg, sizeof reg, c[1], true);
       keepChars(type, sizeof type, c[2], false);

@@ -119,6 +119,9 @@ static int simGet(const char *u, String &o) {
     Serial.printf("@@NOTE unexpected %s\n", u);
     return -1;
   }
+  if (simCase == 7) {
+    return -1; // nobody answers
+  }
   if (simCase == 9) {
     o = "{\"ac\":[],\"msg\":\"No error\",\"total\":0}";
     return 200;
@@ -143,6 +146,10 @@ static int simGet(const char *u, String &o) {
     o += ",{\"hex\":\"a1b2c3\",\"flight\":\"OMD172  "
          "\",\"r\":\"N123AB\",\"t\":\"B738\",\"alt_baro\":36000,\"gs\":440.1,\"track\":270.0,";
     o += simNear ? "\"lat\":43.66,\"lon\":-79.40}" : "\"lat\":43.90,\"lon\":-79.10}";
+  }
+  if (simCase == 3) {
+    o += ",{\"hex\":\"0c2222\",\"flight\":\"CMP472  \",\"r\":\"HP-9921CMP\",\"t\":\"B39M\",\"alt_baro\":36000,"
+         "\"gs\":440.1,\"track\":270.0,\"lat\":43.66,\"lon\":-79.40}";
   }
   o.replace("@@SQK", simEm == 1 ? "7700" : "1234");
   o += "],\"msg\":\"No error\",\"now\":1798050600000,\"total\":4,\"ctime\":1,\"ptime\":0}";
@@ -196,7 +203,8 @@ static void simSwipe(int x0, int x1, int py) {
   delay(250);
 }
 
-static int http(const char *path, const char *body, String &o, const char *origin = nullptr) {
+static int http(const char *path, const char *body, String &o, const char *origin = nullptr,
+                const char *pass = nullptr) {
   NetworkClient c;
   HTTPClient h;
   h.setTimeout(8000);
@@ -206,6 +214,9 @@ static int http(const char *path, const char *body, String &o, const char *origi
   }
   if (origin) {
     h.addHeader("Origin", origin);
+  }
+  if (pass) {
+    h.setAuthorization("anyone", pass);
   }
   if (body) {
     h.addHeader("Content-Type", "application/json");
@@ -246,6 +257,7 @@ static const char SIMCERT[] = "-----BEGIN CERTIFICATE-----\n"
                               "+sc4lLJFnq38hFz2KDeMSKMCIQDPWWzXsaoUMINGcKuc5Nxg9JVIN5/xVqp+cVqU\n"
                               "HYgx7g==\n"
                               "-----END CERTIFICATE-----\n";
+// Made up for the emulator checks and used nowhere else. It protects nothing and is never in the real firmware.
 static const char SIMKEY[] = "-----BEGIN EC PRIVATE KEY-----\n"
                              "MHcCAQEEIF9SuTGXq74uBHNQZL3/D2Cw68OkfX2LqIhnBGRrr/1UoAoGCCqGSM49\n"
                              "AwEHoUQDQgAE8hwGx5UnFHcMwUVCYgy1NAf9t3IZKa1Qq4AVSYb6Rr2W4GmqqU5t\n"
@@ -665,16 +677,50 @@ static void simScript(void *) {
     for (int i = 0; i < MAXS; i++) {
       n += seen[i].reg[0] != 0;
     }
-    LittleFS.remove("/seen2.bin");
-    writeAll("/seen.bin", seen, z);
-    memset(seen, 0, z);
+    // both older files, from when a tail stopped at 9 letters
+    Seen9 *old = (Seen9 *)heap_caps_calloc(MAXS, sizeof(Seen9), MALLOC_CAP_SPIRAM);
+    SeenAt9 *few = (SeenAt9 *)heap_caps_calloc(MAXS, sizeof(SeenAt9), MALLOC_CAP_SPIRAM);
+    int k = 0;
+    for (int i = 0; i < MAXS; i++) {
+      strlcpy(old[i].reg, seen[i].reg, 10);
+      memcpy(old[i].type, seen[i].type, 5);
+      old[i].special = seen[i].special;
+      old[i].count = seen[i].count;
+      old[i].first = seen[i].first;
+      old[i].last = seen[i].last;
+      if (seen[i].reg[0]) {
+        few[k].at = i;
+        few[k++].s = old[i];
+      }
+    }
+    auto same = [&] {
+      for (int i = 0; i < MAXS; i++) {
+        const Seen &a = was[i], &b = seen[i];
+        if (strncmp(a.reg, b.reg, 9) || strcmp(a.type, b.type) || a.special != b.special || a.count != b.count ||
+            a.first != b.first || a.last != b.last) {
+          return false;
+        }
+      }
+      return true;
+    };
+    dropOld("/seen3.bin");
+    writeAll("/seen.bin", old, MAXS * sizeof(Seen9));
     seenRead();
-    want("planes seen load from the older file", n && !memcmp(was, seen, z));
+    want("planes seen load from the oldest file", n && same());
+    writeAll("/seen2.bin", few, k * sizeof(SeenAt9));
+    dropOld("/seen.bin");
+    seenDirty = false;
+    seenRead();
+    want("and from the one after it, and get saved the new way", n && same() && seenDirty);
+    heap_caps_free(old);
+    heap_caps_free(few);
+    memcpy(seen, was, z);
     seenDirty = true;
     seenSave(true);
-    File f = LittleFS.open("/seen2.bin", "r");
+    File f = LittleFS.open("/seen3.bin", "r");
     want("only the planes there are get written",
-         !seenDirty && f && f.size() == n * sizeof(SeenAt) && !LittleFS.exists("/seen.bin"));
+         !seenDirty && f && f.size() == n * sizeof(SeenAt) && !LittleFS.exists("/seen.bin") &&
+             !LittleFS.exists("/seen2.bin"));
     f.close();
     memset(seen, 0, z);
     seenRead();
@@ -687,7 +733,29 @@ static void simScript(void *) {
     seenDirty = true;
     seenSave(true);
     want("the log survives a power cut",
-         !seenDirty && readAll("/types.bin", buf, z) && !memcmp(buf, kinds, z));
+         !seenDirty && readAll("/types2.bin", buf, z) && !memcmp(buf, kinds, z));
+    Kind9 *old = (Kind9 *)heap_caps_calloc(MAXK, sizeof(Kind9), MALLOC_CAP_SPIRAM);
+    for (int i = 0; i < nKind; i++) {
+      memcpy(old[i].type, kinds[i].type, 5);
+      strlcpy(old[i].reg, kinds[i].reg, 10);
+      old[i].special = kinds[i].special;
+      old[i].planes = kinds[i].planes;
+      old[i].first = kinds[i].first;
+    }
+    dropOld("/types2.bin");
+    writeAll("/types.bin", old, MAXK * sizeof(Kind9));
+    kindRead();
+    bool ok = nKind > 0;
+    for (int i = 0; i < nKind; i++) {
+      const Kind &a = ((Kind *)buf)[i], &b = kinds[i];
+      ok &= !strcmp(a.type, b.type) && !strncmp(a.reg, b.reg, 9) && a.special == b.special &&
+            a.planes == b.planes && a.first == b.first;
+    }
+    want("the life list loads from the older file", ok);
+    memcpy(kinds, buf, z);
+    seenDirty = true;
+    seenSave(true);
+    heap_caps_free(old);
     heap_caps_free(buf);
   }
   simSwipe(210, 60, 350);
@@ -1076,6 +1144,24 @@ static void simScript(void *) {
   want("empty sky turns into the clock", UNTIL(pageUp && pageKind == CLOCK, 70000));
   simCase = 1;
   want("planes come back", UNTIL(shown[0] && pageKind == -1, 30000));
+  simCase = 7;
+  wantFetch = true;
+  want("a missed answer or two changes nothing", UNTIL(!sky.ok, 20000) && sky.have);
+  sky.fetchedAt = sky.fetchedAt - 120000 - cfg.refresh * 1000;
+  want("but after two minutes those planes are gone", UNTIL(!sky.have && !sky.n, 20000));
+  go(CLOCK);
+  want("and the clock says why", UNTIL(!strcmp(rowText[5], "NO SIGNAL"), 6000));
+  go(LIVE);
+  simCase = 1;
+  wantFetch = true;
+  want("planes come back again", UNTIL(sky.ok && shown[0] && pageKind == -1, 30000));
+  {
+    int a = cfg.sleepFrom, b = cfg.sleepTo;
+    cfg.sleepFrom = cfg.sleepTo = localMin();
+    want("the same time twice means it never sleeps", cfg.sleepOn && localOk() && !napTime());
+    cfg.sleepFrom = a;
+    cfg.sleepTo = b;
+  }
   UNTIL(!wantWake, 1000);
   wakeUntil = 0;
   simClock(1798050600 + 9 * 3600 + 40 * 60);
@@ -1207,6 +1293,38 @@ static void simScript(void *) {
     delay(6000);
     want("a full spotting log still takes new ones", seenFind("C-GJVX")->last > 0);
   }
+  http("/api/settings", "{\"trackFlight\":\"AC849\",\"trackWhen\":\"0026-12-30\"}", o);
+  go(TRACK);
+  want("a mistyped year still names a weekday", UNTIL(!strcmp(rowText[4], "FLIES"), 9000) &&
+                                                     !strcmp(rowText[5] + 3, " 30 DEC"));
+  http("/api/settings", "{\"trackFlight\":\"\",\"trackWhen\":\"\"}", o);
+  go(LIVE);
+  simCase = 3;
+  http("/api/settings", "{\"fav\":\"hp-9921cmp\"}", o);
+  want("the longest tails keep their last letter",
+       !strcmp(cfg.fav, "HP-9921CMP") &&
+           UNTIL(sky.cur.f.fav && !strcmp(sky.cur.f.reg, "HP-9921CMP") && !strcmp(shown, "0c2222"), 40000));
+  delay(1500);
+  snap("long-tail");
+  want("in the spotting log too", UNTIL(seenFind("HP-9921CMP")->count == 1, 5000));
+  simCase = 1;
+  http("/api/settings", "{\"fav\":\"\"}", o);
+  r = http("/api/settings", "{\"pass\":\"window seat\"}", o);
+  want("the page can be locked", r == 200 && !strcmp(cfg.pass, "window seat"));
+  want("then nothing opens without the password",
+       http("/", nullptr, o) == 401 && http("/api/flown", nullptr, o) == 401 &&
+           http("/api/flown", "x", o) == 401 && http("/api/do?c=wifi", "", o) == 401 &&
+           http("/nope", nullptr, o) == 401 && !wantForgetWifi);
+  want("or with the wrong one", http("/api/state", nullptr, o, nullptr, "window") == 401);
+  r = http("/api/state", nullptr, o, nullptr, "window seat");
+  want("the right one works, and the page never says what it is",
+       r == 200 && o.indexOf("\"locked\":true") > 0 && o.indexOf("window") < 0);
+  want("another site still can't use it",
+       http("/api/settings", "{\"pass\":\"\"}", o, "http://evil.example", "window seat") == 403 && cfg.pass[0]);
+  loadSettings();
+  want("it's still locked after a restart", !strcmp(cfg.pass, "window seat"));
+  http("/api/settings", "{\"pass\":\"\"}", o, nullptr, "window seat");
+  want("and the lock comes off", !cfg.pass[0] && http("/api/state", nullptr, o) == 200);
   go(LOGBOOK);
   delay(300);
   simNet = false;
@@ -1233,9 +1351,8 @@ void setup() {
   saveSettings();
   LittleFS.begin(true);
   LittleFS.remove("/flights.txt");
-  LittleFS.remove("/types.bin");
-  LittleFS.remove("/seen2.bin");
-  LittleFS.remove("/seen.bin");
+  LittleFS.remove("/types2.bin");
+  LittleFS.remove("/seen3.bin");
   realSetup();
   for (auto &p : wifiStandIn) {
     p = heap_caps_malloc(5200, MALLOC_CAP_INTERNAL); // about what Wi-Fi takes

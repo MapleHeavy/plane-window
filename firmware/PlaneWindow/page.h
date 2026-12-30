@@ -17,7 +17,7 @@ button.q{background:var(--w);border-color:var(--e);color:var(--i);font-weight:40
 <section><h2>Your next flight</h2><div class="r"><label><span>Flight number</span><input name="tripFlight" maxlength="8" placeholder="AC880"></label><label><span>Date</span><input id="td" type="date"></label><label><span>Time, if you know it</span><input id="tt" type="time"></label></div><p class="m">Without a time it counts days. The rest fills itself in from the flight number.</p>
 <div class="r"><label><span>From</span><input name="tripFrom" maxlength="3" placeholder="YYZ"></label><label><span>To</span><input name="tripTo" maxlength="3" placeholder="CDG"></label><label><span>City</span><input name="tripCity" maxlength="14" placeholder="Paris"></label></div><label><input type="checkbox" name="tripTrack">On the day, follow it live, and write it in your logbook when it lands</label><p class="m" id="tr"></p></section>
 <section><h2>Track someone's flight</h2><div class="r"><label><span>Who's on it</span><input name="trackWho" maxlength="14" placeholder="Mom"></label><label><span>Flight or tail number</span><input name="trackFlight" maxlength="9" placeholder="AC849"></label></div><div class="r"><label><span>Date, if it isn't today</span><input id="kd" type="date"></label><label><span>Leaves at, if you know it</span><input id="kt" type="time"></label></div><p class="m">Shows how far is left and about when it lands. Over the ocean it goes by the last place anyone saw it. Clears itself after landing.</p><p class="m" id="tk"></p></section>
-<section><h2>Your favourite plane</h2><label><span>Tail number</span><input name="fav" maxlength="9" placeholder="C-FIVS"></label><p class="m">One plane, found wherever it is in the world. The board speaks up when it takes off, when it lands and when it flies over you. The rest of the time it's a swipe past tracking.</p><p class="m" id="fv"></p></section>
+<section><h2>Your favourite plane</h2><label><span>Tail number</span><input name="fav" maxlength="10" placeholder="C-FIVS"></label><p class="m">One plane, found wherever it is in the world. The board speaks up when it takes off, when it lands and when it flies over you. The rest of the time it's a swipe past tracking.</p><p class="m" id="fv"></p></section>
 <section><h2>Airport weather</h2><label><span>Airport code, or leave it empty for the closest one</span><input name="wxAirport" maxlength="4" placeholder="CYYZ"></label><p class="m" id="ap"></p><label><input type="checkbox" name="pilot">Talk like a pilot</label><p class="m">Raw airport reports, flight levels, Mach numbers, nautical miles, and what controllers call each airline.</p></section>
 <section><h2>Your sign</h2><div class="r"><label><span>Big letters, 7</span><input name="big" maxlength="7"></label><label><span>Small letters, 14</span><input name="line" maxlength="14"></label></div><label><span>When there's nothing overhead, show</span><select name="quiet"><option value="0">The clock</option><option value="1">Your sign</option></select></label></section>
 <section><h2>Sleep and brightness</h2><label><input type="checkbox" name="sleepOn">Turn off overnight</label><div class="r"><label><span>Off at</span><input type="time" name="sleepFrom"></label><label><span>On at</span><input type="time" name="sleepTo"></label></div><label><span>A tap wakes it for</span><select name="wakeMin"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="15">15 minutes</option></select></label>
@@ -27,6 +27,7 @@ button.q{background:var(--w);border-color:var(--e);color:var(--i);font-weight:40
 <section><h2>If it's sideways</h2><label><input type="checkbox" name="flip">Picture is upside down</label><label><input type="checkbox" name="touchFlip">Taps land on the wrong end</label><label><span>Picture sits off to one side: <b id="nv">0</b></span><input type="range" min="-16" max="16" step="1" name="nudge" oninput="nv.textContent=this.value"></label><p class="m">Slide it, press Save and look at the screen. Stop when the window has the same gap on both sides.</p></section>
 <button>Save</button></form>
 <section><h2>Your logbook</h2><p id="ask" hidden></p><div class="r" id="askb" hidden><button id="ay" type="button">Add it</button><button class="q" id="an" type="button">No</button></div><div id="ed"></div><button class="q" id="clr" type="button">Erase my flights</button></section>
+<section><h2>Lock this page</h2><label><span>Password</span><input id="pw" type="password" maxlength="23" autocomplete="new-password"></label><p class="m" id="lk"></p><div class="r"><button id="pwy" type="button">Lock it</button><button class="q" id="pwn" type="button" hidden>Take the lock off</button></div></section>
 <section><h2>Wi-Fi</h2><p class="m" id="wf"></p><button class="q" data-c="wifi">Change Wi-Fi network</button></section>
 <p class="m">Flight data: adsb.fi and adsb.lol. Routes: adsbdb.com. Weather: open-meteo.com. Airport reports: aviationweather.gov. All free for personal use.</p></main><div id="t" role="status"></div>
 <script>const Book = (() => {
@@ -59,12 +60,12 @@ kind = (s) => code(s, 4).replace(/-/g, '');
 const flight = (r) => {
 const d = Array.isArray(r) ? day(r[0]) : 0;
 return d
-? [d, code(r[1], 9), port(r[2]), port(r[3]), kind(r[4]), int(r[5], 0, 1500), number(r[6])]
+? [d, code(r[1], 10), port(r[2]), port(r[3]), kind(r[4]), int(r[5], 0, 1500), number(r[6])]
 : null;
 };
 const plane = (p) => {
 if (!Array.isArray(p)) return null;
-const r = code(p[0], 9),
+const r = code(p[0], 10),
 n = int(p[2], 1, 65535),
 a = int(p[3], 1, 4e9),
 b = int(p[4], 1, 4e9);
@@ -74,7 +75,7 @@ const type = (k) => {
 if (!Array.isArray(k)) return null;
 const t = kind(k[0]),
 a = int(k[3], 1, 4e9);
-return t && a ? [t, code(k[1], 9), int(k[2], 1, 65535) || 1, a, k[4] ? 1 : 0] : null;
+return t && a ? [t, code(k[1], 10), int(k[2], 1, 65535) || 1, a, k[4] ? 1 : 0] : null;
 };
 const tidy = (L) =>
 (L || [])
@@ -303,7 +304,7 @@ const toCsv = (B) => ({
 });
 const backup = (B) => {
 const L = (n, A, f) => ` "${n}": [\n${A.map((x) => '  ' + JSON.stringify(f(x))).join(',\n')}\n ]`;
-return `{\n "app": "Plane Window", "version": 1, "saved": ${JSON.stringify(new Date().toISOString())},\n${B.fav ? ` "favourite": ${JSON.stringify(code(B.fav, 9))},\n` : ''}${L('flights', B.flights, (r) => ({ date: dash(r[0]), flight: r[6], from: r[2], to: r[3], tail: r[1], type: r[4], minutes: r[5] }))},\n "planes_are": "tail, type, times seen, first, last, special",\n${L('planes', B.planes, (x) => x)},\n "types_are": "type, first tail, planes, first, special",\n${L('types', B.kinds, (x) => x)}\n}\n`;
+return `{\n "app": "Plane Window", "version": 1, "saved": ${JSON.stringify(new Date().toISOString())},\n${B.fav ? ` "favourite": ${JSON.stringify(code(B.fav, 10))},\n` : ''}${L('flights', B.flights, (r) => ({ date: dash(r[0]), flight: r[6], from: r[2], to: r[3], tail: r[1], type: r[4], minutes: r[5] }))},\n "planes_are": "tail, type, times seen, first, last, special",\n${L('planes', B.planes, (x) => x)},\n "types_are": "type, first tail, planes, first, special",\n${L('types', B.kinds, (x) => x)}\n}\n`;
 };
 const restore = (text) => {
 let j;
@@ -336,7 +337,7 @@ kinds: uniq(j.types, type)
 .sort((a, b) => a[3] - b[3])
 .slice(0, 400),
 saved: Date.parse(j.saved) || 0,
-fav: typeof j.favourite === 'string' ? code(j.favourite, 9) : '',
+fav: typeof j.favourite === 'string' ? code(j.favourite, 10) : '',
 };
 };
 return {
@@ -1003,7 +1004,7 @@ r = r || [0, '', '', '', '', 0, ''];
 const box = (n, l, v, x = '') =>
 `<label><span>${l}</span><input name="${n}" value="${esc(v)}" autocomplete="off" autocorrect="off" spellcheck="false" ${x}></label>`,
 U = 'class="up" autocapitalize="characters"';
-el.innerHTML = `<form novalidate><h3>${was ? 'Change this flight' : 'Add a flight'}</h3><div class="two">${box('n', 'Flight number', r[6], U + ' maxlength="8" placeholder="AC615"')}${box('d', 'Date it left', r[0] ? Book.dash(r[0]) : '', 'type="date"')}</div><p class="m" role="status" data-m></p><div class="two">${box('f', 'From', r[2], U + ' maxlength="3" placeholder="YYZ"')}${box('t', 'To', r[3], U + ' maxlength="3" placeholder="FRA"')}</div><div class="two">${box('r', 'Tail number', r[1], U + ' maxlength="9" placeholder="C-SAMP"')}${box('k', 'Type', r[4], U + ' maxlength="4" placeholder="B789"')}</div><div class="two">${box('h', 'Hours in the air', r[5] ? (r[5] / 60) | 0 : '', 'inputmode="numeric" maxlength="2"')}${box('m', 'Minutes', r[5] ? r[5] % 60 : '', 'inputmode="numeric" maxlength="2"')}</div><div class="bt" data-g hidden><button type="button" class="${NO}"></button></div><div class="bt"><button class="${YES}">${was ? 'Save' : 'Add it'}</button><button type="button" class="${NO}" data-a="no">Cancel</button></div>${was && r[2] && r[3] ? `<div class="bt"><button type="button" class="${NO}" data-a="pass">Make a boarding pass</button></div>` : ''}${was ? `<div class="bt"><button type="button" class="${NO}" data-a="del">Delete this flight</button></div>` : ''}</form>`;
+el.innerHTML = `<form novalidate><h3>${was ? 'Change this flight' : 'Add a flight'}</h3><div class="two">${box('n', 'Flight number', r[6], U + ' maxlength="8" placeholder="AC615"')}${box('d', 'Date it left', r[0] ? Book.dash(r[0]) : '', 'type="date"')}</div><p class="m" role="status" data-m></p><div class="two">${box('f', 'From', r[2], U + ' maxlength="3" placeholder="YYZ"')}${box('t', 'To', r[3], U + ' maxlength="3" placeholder="FRA"')}</div><div class="two">${box('r', 'Tail number', r[1], U + ' maxlength="10" placeholder="C-SAMP"')}${box('k', 'Type', r[4], U + ' maxlength="4" placeholder="B789"')}</div><div class="two">${box('h', 'Hours in the air', r[5] ? (r[5] / 60) | 0 : '', 'inputmode="numeric" maxlength="2"')}${box('m', 'Minutes', r[5] ? r[5] % 60 : '', 'inputmode="numeric" maxlength="2"')}</div><div class="bt" data-g hidden><button type="button" class="${NO}"></button></div><div class="bt"><button class="${YES}">${was ? 'Save' : 'Add it'}</button><button type="button" class="${NO}" data-a="no">Cancel</button></div>${was && r[2] && r[3] ? `<div class="bt"><button type="button" class="${NO}" data-a="pass">Make a boarding pass</button></div>` : ''}${was ? `<div class="bt"><button type="button" class="${NO}" data-a="del">Delete this flight</button></div>` : ''}</form>`;
 const I = Object.fromEntries([...$('form').elements].filter((x) => x.name).map((x) => [x.name, x]));
 for (const k in I)
 I[k].addEventListener('input', () => {
@@ -1089,13 +1090,13 @@ guess(I);
 if (S.live && d && near(d) && (!I.r.value || auto.r)) {
 const p = await S.live(n, q?.callsign_icao).catch(() => null);
 if (me !== turn || !I.n.isConnected || !p?.r) return;
-set(I, 'r', Book.code(p.r, 9));
+set(I, 'r', Book.code(p.r, 10));
 set(I, 'k', p.t);
 note(`${n} is up there right now, so that's its tail number. Check it's the right day.`);
 }
 };
 const tail = async (I) => {
-let r = (I.r.value = Book.code(I.r.value, 9));
+let r = (I.r.value = Book.code(I.r.value, 10));
 if (/^C[FGI][A-Z]{3}$/.test(r)) r = I.r.value = 'C-' + r.slice(1);
 if (r.length < 3) return;
 let k = S.typeOf?.(r) || '';
@@ -1166,12 +1167,13 @@ return { list, form, choose };
 {const $=s=>document.querySelector(s),say=m=>{const t=$('#t');t.textContent=m;t.classList.add('on');clearTimeout(say.k);say.k=setTimeout(()=>t.classList.remove('on'),3500)};
 const hm=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),mh=s=>{const[a,b]=s.split(':');return a*60+ +b},F=$('#f');let C={};
 $('#md').innerHTML=['Live planes','Clock','Airport weather','Daily recap','Logbook','Next flight','Track a flight','Favourite plane','Your sign'].map((n,i)=>`<button type="button" class="q" data-c="mode${i}">${n}</button>`).join('');
-const load=async first=>{const s=await(await fetch('/api/state')).json();$('#now').textContent=s.now;$('#loc').textContent=s.loc;$('#wf').textContent=s.wifi;$('#tr').textContent=s.trip;$('#tk').textContent=s.track;$('#fv').textContent=s.fav||'';C=s.cfg;$('#ap').textContent=s.airport;if(first==2)for(const k of['tripFrom','tripTo','tripCity'])F.elements[k].value=s.cfg[k];
+const load=async first=>{const s=await(await fetch('/api/state')).json();$('#now').textContent=s.now;$('#loc').textContent=s.loc;$('#wf').textContent=s.wifi;$('#tr').textContent=s.trip;$('#tk').textContent=s.track;$('#fv').textContent=s.fav||'';C=s.cfg;$('#lk').textContent=s.locked?'Locked. Your browser asks for the password, and any name will do. If you forget it, take the screen somewhere without your Wi-Fi and set the Wi-Fi up again. That takes the lock off.':'Right now anyone on the same Wi-Fi can open this page, see your flights and change things. Fine at home, less so at an office.';$('#pwn').hidden=!s.locked;$('#pwy').textContent=s.locked?'Change it':'Lock it';$('#ap').textContent=s.airport;if(first==2)for(const k of['tripFrom','tripTo','tripCity'])F.elements[k].value=s.cfg[k];
 if(first==1){const w=(s.cfg.tripWhen||'').split('T');$('#td').value=w[0];$('#tt').value=w[1]||'';const k=(s.cfg.trackWhen||'').split('T');$('#kd').value=k[0];$('#kt').value=k[1]||''}
 if(first==1)for(const e of F.elements){if(!e.name)continue;const v=s.cfg[e.name];e.type=='checkbox'?e.checked=v:e.value=e.type=='time'?hm(v):v}if(first==1)$('#nv').textContent=s.cfg.nudge||0};
 F.onsubmit=async e=>{e.preventDefault();const o={};for(const x of F.elements)if(x.name)o[x.name]=x.type=='checkbox'?x.checked:x.type=='time'?mh(x.value):/^(radiusKm|refresh|quiet|wakeMin|bright|nightBright|nudge|shade)$/.test(x.name)?+x.value:x.value;
 o.tripWhen=$('#td').value+($('#td').value&&$('#tt').value?'T'+$('#tt').value:'');{let kd=$('#kd').value;const kt=$('#kt').value,n=new Date();if(kt&&!kd)$('#kd').value=kd=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10);o.trackWhen=kd+(kd&&kt?'T'+kt:'')}
 const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});say(r.ok?'Saved. The screen has it now.':'That did not save. Try again.');setTimeout(()=>load(2),4000)};
+const lock=async p=>{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pass:p})});$('#pw').value='';say(!r.ok?'That did not save. Try again.':p?'Locked.':'The lock is off.');load().catch(()=>{})};$('#pwy').onclick=()=>/^[ -~]{4,23}$/.test($('#pw').value)?lock($('#pw').value):say('Use 4 to 23 plain letters, numbers or symbols.');$('#pwn').onclick=()=>lock('');
 document.addEventListener('click',async e=>{const c=e.target.dataset?.c;if(!c)return;e.preventDefault();if(c=='wifi'&&!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Tap again to confirm. The screen will restart its setup.';return}
 await fetch('/api/do?c='+c,{method:'POST'}).catch(()=>{});say(c=='wifi'?'Join the PlaneWindow network to set it up again.':'Done.')});
 const text=async u=>{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return(await r.text()).split('\n').filter(Boolean).map(l=>l.split('|'))},post=async(u,b)=>(await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain'},body:b||'\n'})).ok,lines=A=>A.map(r=>r.join('|')+'\n').join('');

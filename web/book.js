@@ -31,12 +31,12 @@ const Book = (() => {
   const flight = (r) => {
     const d = Array.isArray(r) ? day(r[0]) : 0;
     return d
-      ? [d, code(r[1], 9), port(r[2]), port(r[3]), kind(r[4]), int(r[5], 0, 1500), number(r[6])]
+      ? [d, code(r[1], 10), port(r[2]), port(r[3]), kind(r[4]), int(r[5], 0, 1500), number(r[6])]
       : null;
   };
   const plane = (p) => {
     if (!Array.isArray(p)) return null;
-    const r = code(p[0], 9),
+    const r = code(p[0], 10),
       n = int(p[2], 1, 65535),
       a = int(p[3], 1, 4e9),
       b = int(p[4], 1, 4e9);
@@ -46,7 +46,7 @@ const Book = (() => {
     if (!Array.isArray(k)) return null;
     const t = kind(k[0]),
       a = int(k[3], 1, 4e9);
-    return t && a ? [t, code(k[1], 9), int(k[2], 1, 65535) || 1, a, k[4] ? 1 : 0] : null;
+    return t && a ? [t, code(k[1], 10), int(k[2], 1, 65535) || 1, a, k[4] ? 1 : 0] : null;
   };
   const tidy = (L) =>
     (L || [])
@@ -286,7 +286,7 @@ const Book = (() => {
   // Backups: one file with everything, the same on the phone and the screen. Your favourite plane's tail goes along, so you only pick it once
   const backup = (B) => {
     const L = (n, A, f) => ` "${n}": [\n${A.map((x) => '  ' + JSON.stringify(f(x))).join(',\n')}\n ]`;
-    return `{\n "app": "Plane Window", "version": 1, "saved": ${JSON.stringify(new Date().toISOString())},\n${B.fav ? ` "favourite": ${JSON.stringify(code(B.fav, 9))},\n` : ''}${L('flights', B.flights, (r) => ({ date: dash(r[0]), flight: r[6], from: r[2], to: r[3], tail: r[1], type: r[4], minutes: r[5] }))},\n "planes_are": "tail, type, times seen, first, last, special",\n${L('planes', B.planes, (x) => x)},\n "types_are": "type, first tail, planes, first, special",\n${L('types', B.kinds, (x) => x)}\n}\n`;
+    return `{\n "app": "Plane Window", "version": 1, "saved": ${JSON.stringify(new Date().toISOString())},\n${B.fav ? ` "favourite": ${JSON.stringify(code(B.fav, 10))},\n` : ''}${L('flights', B.flights, (r) => ({ date: dash(r[0]), flight: r[6], from: r[2], to: r[3], tail: r[1], type: r[4], minutes: r[5] }))},\n "planes_are": "tail, type, times seen, first, last, special",\n${L('planes', B.planes, (x) => x)},\n "types_are": "type, first tail, planes, first, special",\n${L('types', B.kinds, (x) => x)}\n}\n`;
   };
   const restore = (text) => {
     let j;
@@ -319,7 +319,7 @@ const Book = (() => {
         .sort((a, b) => a[3] - b[3])
         .slice(0, 400),
       saved: Date.parse(j.saved) || 0,
-      fav: typeof j.favourite === 'string' ? code(j.favourite, 9) : '',
+      fav: typeof j.favourite === 'string' ? code(j.favourite, 10) : '',
     };
   };
   return {

@@ -51,7 +51,7 @@ web                    the demo and the phone app
   make_site.py         the front page
   build.sh             rebuilds all of the above into public
 case                   scripts for the case, the window styles and the metal body
-tests                  checks for the logbook, the pass-through, the paint, the plane types, the window shape, your favourite plane and drawing on two cores
+tests                  checks for the logbook, the phone app, the pass-through, the paint, the plane types, the window shape, your favourite plane and drawing on two cores
 public                 the website, ready to serve, with the print files and built firmware
 worker/index.js        passes the phone app's questions to the flight and weather services
 wrangler.jsonc         Cloudflare settings
@@ -66,11 +66,11 @@ build.sh               compiles the firmware with arduino-cli
 
 **Case:** the STL and STEP files are in `public/print`, ready to use. `case/windows.py` makes the cabin, slim, bolted, retro and exit row windows, and a new style only needs a new outline. `case/case_v2.py` makes the body, fit test, back cover and stand, `case/classic_v2.py` makes the classic window, `case/compact.py` makes the smaller case, and `case/metal_body.py` makes the metal body in both sizes.
 
-**Tests:** `node tests/book.test.js` and `node --experimental-default-type=module tests/worker.test.mjs`. Wrong plane types and your favourite plane: the same line as the window shape, with `tests/type.test.c` or `tests/fav.test.c`. Drawing on two cores: the same line again, with `tests/draw.test.c` and `-lpthread`. The window shape: `python3 -m ziglang cc -Wno-trigraphs -Ifirmware/PlaneWindow tests/window.test.c -lm -o window && ./window`.
+**Tests:** `bash tests/all.sh c` runs the lot: the logbook, the phone app, the pass-through and the drawing code. Without the `c` it skips the ones that need a C compiler. Cloudflare runs those before every deploy, and a failure keeps the old site up.
 
 ## Your data
 
-Your logbook stays on your phone or your screen. There's no account. The flight services get your location rounded to about a kilometre, and the website doesn't log it.
+Your logbook stays on your phone or your screen. There's no account. Anyone on your Wi-Fi can open the screen's settings page unless you put a password on it, which is worth doing at an office. The flight services get your location rounded to about a kilometre, and the website doesn't log it.
 
 ## Where the data comes from
 

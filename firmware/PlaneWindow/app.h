@@ -32,8 +32,12 @@ struct Settings {
   int nudge = 0; // slides the picture sideways a few pixels, for panels that sit off centre. New settings go
                  // below this line, never above
   int shade = 0; // the shade's colour: 0 light grey, 1 ivory, 2 ash grey, 3 charcoal
-  char fav[10] = ""; // your favourite plane's tail number
+  char fav[12] = ""; // your favourite plane's tail number. Was 10, and the 2 more came out of padding
+  char pass[24] = ""; // locks the settings page, empty for no lock
 };
+
+static_assert(offsetof(Settings, fav) % 4 == 0 && offsetof(Settings, pass) == offsetof(Settings, fav) + 12,
+              "settings saved before the password end right where it starts");
 
 extern Settings cfg;
 
@@ -169,7 +173,7 @@ inline void loadFav() {
     p.getBytes("fav", &fav, sizeof fav);
   }
   p.end();
-  fav.reg[9] = fav.type[5] = fav.callsign[9] = fav.near[3] = fav.from[3] = fav.to[3] = 0;
+  fav.reg[11] = fav.type[5] = fav.callsign[9] = fav.near[3] = fav.from[3] = fav.to[3] = 0;
   pw_fav_set(&fav, cfg.fav);
   strlcpy(cfg.fav, fav.reg, sizeof cfg.fav);
 } // a different tail in the settings wins, and starts it blank

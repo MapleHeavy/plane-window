@@ -25,7 +25,7 @@ flap=lambda t:'<h2 class="flap" aria-label="%s">'%t.capitalize()+''.join('<i ari
 give=lambda k:'' if not DONATE else f'<a href="{DONATE}" rel="noopener"'+(' class="btn">' if k=='btn' else '>')+'Donate</a>'
 site=f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plane Window</title>
-<meta name="description" content="A little airplane window for your desk that shows the planes flying over you. Try it, print it, install it."><meta name="robots" content="noindex">
+<meta name="description" content="A little airplane window for your desk that shows the planes flying over you. Try it, print it, install it.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='7' y='2' width='18' height='28' rx='8' fill='%232a70ba'/%3E%3Cpath d='M7 18h18v4a8 8 0 0 1-8 8h-2a8 8 0 0 1-8-8z' fill='%2315181d'/%3E%3C/svg%3E">
 {FONT}<style>{CSS}{EXTRA}</style></head><body>
 <nav aria-label="Page"><b>Plane Window</b><details class="menu" id="menu" open><summary>Menu</summary><div><a href="/live/">On your phone</a><a href="#make">Make one</a><a href="#install">Install</a><a href="#setup">Set up</a><a href="#help">Help</a><a href="{GITHUB}">GitHub</a>{give("nav")}</div></details></nav>
@@ -84,7 +84,7 @@ site=f'''<!DOCTYPE html>
 <h3>What it talks to</h3><p>The screen gets flight positions from <a href="https://adsb.fi" rel="noopener">adsb.fi</a>, with <a href="https://adsb.lol" rel="noopener">adsb.lol</a> as the backup. The phone app uses adsb.lol. Both get routes from adsbdb.com, weather and city lookup from open-meteo.com, airport reports from <a href="https://aviationweather.gov" rel="noopener">aviationweather.gov</a>, and the first location guess from ipwho.is. The airports and coastlines on the map come from OurAirports and Natural Earth, and they're stored on the screen. They're free for personal use only, so if you ever sell these, line up your own flight data. The flight services get your location rounded to about a kilometre. There's no account and nothing comes back to us.</p>
 <h3>Thanks</h3><p>Inspired by <a href="https://github.com/brokosz/PlaneRadar" rel="noopener">PlaneRadar</a>, which runs on the same screen, and by <a href="https://halof1.com" rel="noopener">Halo F1</a>. The screen and touch drivers are Larry Bank's. The lettering is Barlow, and the handwriting in the logbook is Caveat. Airline names belong to the airlines, and nobody here is connected to them.</p></div></section>
 <section class="band" id="code"><div class="in"><h2>It's all open source</h2><p>The screen's program, the phone app, this page and the case. Take it, change it, print it, share it, make it better. It's free, and tips are nice but totally optional.</p><div class="k"><a class="btn y" href="{GITHUB}">Code on GitHub</a><a class="btn" href="/source/plane-window-source.zip" download>Download a zip</a>{give("btn")}</div></div></section>
-<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js"></script>
 <script>
 {{
 const d=new Date(Date.now()+30*864e5),q=n=>String(n).padStart(2,'0');

@@ -699,7 +699,7 @@ static void tripHandover() {
 struct Look {
   char no[10] = "";
   int state = 0;
-  char reg[10] = "", type[6] = "";
+  char reg[12] = "", type[6] = "";
 };
 
 static Look look; // 1 looking, 2 done
@@ -1038,7 +1038,7 @@ static void favKeep(bool now) {
 }
 
 static bool fetchFav() { // false means try again soon
-  char reg[10], u[80];
+  char reg[12], u[80];
   strlcpy(reg, cfg.fav, sizeof reg);
   if (!reg[0]) {
     return true;
@@ -1065,7 +1065,7 @@ static bool fetchFav() { // false means try again soon
   float la = 0, lo = 0;
   uint32_t now = time(nullptr);
   for (JsonObject o : d["ac"].as<JsonArray>()) {
-    char r[10];
+    char r[12];
     upper(r, sizeof r, o["r"] | "");
     if (strcmp(r, reg) || !o["lat"].is<float>()) {
       continue; // only the tail we asked for, and only if they know where it is

@@ -11,3 +11,4 @@ case/*.stl
 case/*.step
 case/*.pdf
 case/*.png
+firmware/PlaneWindow/build/

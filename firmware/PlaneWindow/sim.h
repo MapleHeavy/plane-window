@@ -99,6 +99,8 @@ struct SimWiFi {
 } simWiFi;
 
 struct SimWM {
+  void setSaveConfigCallback(void (*)()) {}
+
   void setConfigPortalBlocking(bool) {
   }
 

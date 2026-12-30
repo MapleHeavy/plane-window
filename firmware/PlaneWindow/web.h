@@ -113,7 +113,7 @@ static void webState() {
     }
     d["airport"] = b;
   }
-  snprintf(b, sizeof b, "Connected to %s at %s, signal %d dBm.", WiFi.SSID().c_str(),
+  snprintf(b, sizeof b, "Connected to %s at %s, signal %d dBm. Firmware from " __DATE__ ".", WiFi.SSID().c_str(),
            WiFi.localIP().toString().c_str(), WiFi.RSSI());
   d["wifi"] = b;
   JsonObject c = d["cfg"].to<JsonObject>();
@@ -146,6 +146,7 @@ static void webState() {
   c["pilot"] = cfg.pilot;
   c["wxAirport"] = cfg.wxAirport;
   c["fav"] = cfg.fav;
+  d["locked"] = cfg.pass[0] != 0; // whether, never what
   String o;
   serializeJson(d, o);
   web.send(200, "application/json", o);
@@ -194,6 +195,7 @@ static void webSettings() {
   if (strcmp(old.wxAirport, cfg.wxAirport)) {
     wantMetar = true;
   }
+  copyText(cfg.pass, sizeof cfg.pass, d["pass"], false);
   copyText(cfg.big, sizeof cfg.big, d["big"], true);
   copyText(cfg.line, sizeof cfg.line, d["line"], true);
   copyText(cfg.tripFlight, sizeof cfg.tripFlight, d["tripFlight"], true);
@@ -260,6 +262,15 @@ static void webSettings() {
 static void webBegin() {
   static const char *keep[] = {"Origin"};
   web.collectHeaders(keep, 1);
+  web.addMiddleware([](WebServer &s, Middleware::Callback next) { // the lock, in front of every page
+    if (!cfg.pass[0] || s.authenticate([](HTTPAuthMethod how, String, String[]) {
+          return how == BASIC_AUTH ? new String(cfg.pass) : nullptr;
+        })) {
+      return next();
+    }
+    s.requestAuthentication(BASIC_AUTH, "Plane Window. Any name will do", "Wrong password.");
+    return true;
+  });
   web.on("/", HTTP_GET, [] { web.send_P(200, "text/html; charset=utf-8", PAGE); });
   web.on("/api/state", HTTP_GET, webState);
   web.on("/api/settings", HTTP_POST, webSettings);

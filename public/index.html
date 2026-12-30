@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plane Window</title>
-<meta name="description" content="A little airplane window for your desk that shows the planes flying over you. Try it, print it, install it."><meta name="robots" content="noindex">
+<meta name="description" content="A little airplane window for your desk that shows the planes flying over you. Try it, print it, install it.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='7' y='2' width='18' height='28' rx='8' fill='%232a70ba'/%3E%3Cpath d='M7 18h18v4a8 8 0 0 1-8 8h-2a8 8 0 0 1-8-8z' fill='%2315181d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500&display=swap"><style>
 :root{color-scheme:light dark;--wall:light-dark(#d3d5d6,#23272e);--ink:light-dark(#1b1f25,#eceef0);--mute:light-dark(#454c55,#a9b0b9);--key:light-dark(#e8e9e9,#323841);--edge:light-dark(#b3b7ba,#454c57);--on:#f2c230}
@@ -124,7 +124,7 @@ esp-web-install-button button{min-height:52px;padding:0 24px;border:0;border-rad
 <h3>What it talks to</h3><p>The screen gets flight positions from <a href="https://adsb.fi" rel="noopener">adsb.fi</a>, with <a href="https://adsb.lol" rel="noopener">adsb.lol</a> as the backup. The phone app uses adsb.lol. Both get routes from adsbdb.com, weather and city lookup from open-meteo.com, airport reports from <a href="https://aviationweather.gov" rel="noopener">aviationweather.gov</a>, and the first location guess from ipwho.is. The airports and coastlines on the map come from OurAirports and Natural Earth, and they're stored on the screen. They're free for personal use only, so if you ever sell these, line up your own flight data. The flight services get your location rounded to about a kilometre. There's no account and nothing comes back to us.</p>
 <h3>Thanks</h3><p>Inspired by <a href="https://github.com/brokosz/PlaneRadar" rel="noopener">PlaneRadar</a>, which runs on the same screen, and by <a href="https://halof1.com" rel="noopener">Halo F1</a>. The screen and touch drivers are Larry Bank's. The lettering is Barlow, and the handwriting in the logbook is Caveat. Airline names belong to the airlines, and nobody here is connected to them.</p></div></section>
 <section class="band" id="code"><div class="in"><h2>It's all open source</h2><p>The screen's program, the phone app, this page and the case. Take it, change it, print it, share it, make it better. It's free, and tips are nice but totally optional.</p><div class="k"><a class="btn y" href="https://github.com/MapleHeavy/plane-window">Code on GitHub</a><a class="btn" href="/source/plane-window-source.zip" download>Download a zip</a><a href="https://ko-fi.com/planewindow" rel="noopener" class="btn">Donate</a></div></div></section>
-<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js"></script>
 <script>
 {
 const d=new Date(Date.now()+30*864e5),q=n=>String(n).padStart(2,'0');
@@ -162,12 +162,12 @@ const Book = (() => {
   const flight = (r) => {
     const d = Array.isArray(r) ? day(r[0]) : 0;
     return d
-      ? [d, code(r[1], 9), port(r[2]), port(r[3]), kind(r[4]), int(r[5], 0, 1500), number(r[6])]
+      ? [d, code(r[1], 10), port(r[2]), port(r[3]), kind(r[4]), int(r[5], 0, 1500), number(r[6])]
       : null;
   };
   const plane = (p) => {
     if (!Array.isArray(p)) return null;
-    const r = code(p[0], 9),
+    const r = code(p[0], 10),
       n = int(p[2], 1, 65535),
       a = int(p[3], 1, 4e9),
       b = int(p[4], 1, 4e9);
@@ -177,7 +177,7 @@ const Book = (() => {
     if (!Array.isArray(k)) return null;
     const t = kind(k[0]),
       a = int(k[3], 1, 4e9);
-    return t && a ? [t, code(k[1], 9), int(k[2], 1, 65535) || 1, a, k[4] ? 1 : 0] : null;
+    return t && a ? [t, code(k[1], 10), int(k[2], 1, 65535) || 1, a, k[4] ? 1 : 0] : null;
   };
   const tidy = (L) =>
     (L || [])
@@ -417,7 +417,7 @@ const Book = (() => {
   // Backups: one file with everything, the same on the phone and the screen. Your favourite plane's tail goes along, so you only pick it once
   const backup = (B) => {
     const L = (n, A, f) => ` "${n}": [\n${A.map((x) => '  ' + JSON.stringify(f(x))).join(',\n')}\n ]`;
-    return `{\n "app": "Plane Window", "version": 1, "saved": ${JSON.stringify(new Date().toISOString())},\n${B.fav ? ` "favourite": ${JSON.stringify(code(B.fav, 9))},\n` : ''}${L('flights', B.flights, (r) => ({ date: dash(r[0]), flight: r[6], from: r[2], to: r[3], tail: r[1], type: r[4], minutes: r[5] }))},\n "planes_are": "tail, type, times seen, first, last, special",\n${L('planes', B.planes, (x) => x)},\n "types_are": "type, first tail, planes, first, special",\n${L('types', B.kinds, (x) => x)}\n}\n`;
+    return `{\n "app": "Plane Window", "version": 1, "saved": ${JSON.stringify(new Date().toISOString())},\n${B.fav ? ` "favourite": ${JSON.stringify(code(B.fav, 10))},\n` : ''}${L('flights', B.flights, (r) => ({ date: dash(r[0]), flight: r[6], from: r[2], to: r[3], tail: r[1], type: r[4], minutes: r[5] }))},\n "planes_are": "tail, type, times seen, first, last, special",\n${L('planes', B.planes, (x) => x)},\n "types_are": "type, first tail, planes, first, special",\n${L('types', B.kinds, (x) => x)}\n}\n`;
   };
   const restore = (text) => {
     let j;
@@ -450,7 +450,7 @@ const Book = (() => {
         .sort((a, b) => a[3] - b[3])
         .slice(0, 400),
       saved: Date.parse(j.saved) || 0,
-      fav: typeof j.favourite === 'string' ? code(j.favourite, 9) : '',
+      fav: typeof j.favourite === 'string' ? code(j.favourite, 10) : '',
     };
   };
   return {
@@ -1144,7 +1144,7 @@ const LogEdit = (el, S) => {
     const box = (n, l, v, x = '') =>
         `<label><span>${l}</span><input name="${n}" value="${esc(v)}" autocomplete="off" autocorrect="off" spellcheck="false" ${x}></label>`,
       U = 'class="up" autocapitalize="characters"';
-    el.innerHTML = `<form novalidate><h3>${was ? 'Change this flight' : 'Add a flight'}</h3><div class="two">${box('n', 'Flight number', r[6], U + ' maxlength="8" placeholder="AC615"')}${box('d', 'Date it left', r[0] ? Book.dash(r[0]) : '', 'type="date"')}</div><p class="m" role="status" data-m></p><div class="two">${box('f', 'From', r[2], U + ' maxlength="3" placeholder="YYZ"')}${box('t', 'To', r[3], U + ' maxlength="3" placeholder="FRA"')}</div><div class="two">${box('r', 'Tail number', r[1], U + ' maxlength="9" placeholder="C-SAMP"')}${box('k', 'Type', r[4], U + ' maxlength="4" placeholder="B789"')}</div><div class="two">${box('h', 'Hours in the air', r[5] ? (r[5] / 60) | 0 : '', 'inputmode="numeric" maxlength="2"')}${box('m', 'Minutes', r[5] ? r[5] % 60 : '', 'inputmode="numeric" maxlength="2"')}</div><div class="bt" data-g hidden><button type="button" class="${NO}"></button></div><div class="bt"><button class="${YES}">${was ? 'Save' : 'Add it'}</button><button type="button" class="${NO}" data-a="no">Cancel</button></div>${was && r[2] && r[3] ? `<div class="bt"><button type="button" class="${NO}" data-a="pass">Make a boarding pass</button></div>` : ''}${was ? `<div class="bt"><button type="button" class="${NO}" data-a="del">Delete this flight</button></div>` : ''}</form>`;
+    el.innerHTML = `<form novalidate><h3>${was ? 'Change this flight' : 'Add a flight'}</h3><div class="two">${box('n', 'Flight number', r[6], U + ' maxlength="8" placeholder="AC615"')}${box('d', 'Date it left', r[0] ? Book.dash(r[0]) : '', 'type="date"')}</div><p class="m" role="status" data-m></p><div class="two">${box('f', 'From', r[2], U + ' maxlength="3" placeholder="YYZ"')}${box('t', 'To', r[3], U + ' maxlength="3" placeholder="FRA"')}</div><div class="two">${box('r', 'Tail number', r[1], U + ' maxlength="10" placeholder="C-SAMP"')}${box('k', 'Type', r[4], U + ' maxlength="4" placeholder="B789"')}</div><div class="two">${box('h', 'Hours in the air', r[5] ? (r[5] / 60) | 0 : '', 'inputmode="numeric" maxlength="2"')}${box('m', 'Minutes', r[5] ? r[5] % 60 : '', 'inputmode="numeric" maxlength="2"')}</div><div class="bt" data-g hidden><button type="button" class="${NO}"></button></div><div class="bt"><button class="${YES}">${was ? 'Save' : 'Add it'}</button><button type="button" class="${NO}" data-a="no">Cancel</button></div>${was && r[2] && r[3] ? `<div class="bt"><button type="button" class="${NO}" data-a="pass">Make a boarding pass</button></div>` : ''}${was ? `<div class="bt"><button type="button" class="${NO}" data-a="del">Delete this flight</button></div>` : ''}</form>`;
     const I = Object.fromEntries([...$('form').elements].filter((x) => x.name).map((x) => [x.name, x]));
     for (const k in I)
       I[k].addEventListener('input', () => {
@@ -1230,13 +1230,13 @@ const LogEdit = (el, S) => {
     if (S.live && d && near(d) && (!I.r.value || auto.r)) {
       const p = await S.live(n, q?.callsign_icao).catch(() => null);
       if (me !== turn || !I.n.isConnected || !p?.r) return;
-      set(I, 'r', Book.code(p.r, 9));
+      set(I, 'r', Book.code(p.r, 10));
       set(I, 'k', p.t);
       note(`${n} is up there right now, so that's its tail number. Check it's the right day.`);
     }
   };
   const tail = async (I) => {
-    let r = (I.r.value = Book.code(I.r.value, 9));
+    let r = (I.r.value = Book.code(I.r.value, 10));
     if (/^C[FGI][A-Z]{3}$/.test(r)) r = I.r.value = 'C-' + r.slice(1);
     if (r.length < 3) return;
     let k = S.typeOf?.(r) || '';
@@ -1861,7 +1861,7 @@ function PlaneWindow(wasm, opt) {
         I(64, f[9]);
         d.setFloat32(p + 68, f[10], true);
         I(72, f[11]);
-        put(p + 76, f[12], 10);
+        put(p + 76, f[12], 12);
         I(88, f[13]);
         I(92, f[13] ? now0.getFullYear() - f[13] : 0);
         I(96, f[14]);

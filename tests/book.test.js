@@ -1,6 +1,7 @@
 // The logbook rules: node tests/book.test.js
 const B = require('../web/book.js'); let ok = 0, bad = 0; const want = (n, v, x) => { if (v) ok++; else { bad++; console.log('FAIL', n, x ?? ''); } }, eq = (n, a, b) => want(n, JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a) + ' vs ' + JSON.stringify(b));
 eq('number', ['ac 0951', 'AC951', 'ACA8951', '4Y0123', 'BA99', '', 'AC-951', 'W80012', 'LH400A'].map(B.number), ['AC951', 'AC951', 'ACA8951', '4Y123', 'BA99', '', 'AC951', 'W812', 'LH400A']);
+eq('the longest tails fit', [B.flight([20261224, 'hp-9921cmp', '', '', '', 0, ''])[1], B.restore(B.backup({ flights: [], planes: [['HP-9921CMP', 'B39M', 1, 9, 9, 0]], kinds: [], fav: 'HP-9921CMP' })).planes[0][0], B.restore(B.backup({ flights: [], planes: [], kinds: [], fav: 'HP-9921CMP' })).fav], ['HP-9921CMP', 'HP-9921CMP', 'HP-9921CMP']);
 eq('days', [20240229, 20230229, 20261332, 19000101, 'x', '20261224'].map(B.day), [20240229, 0, 0, 0, 0, 20261224]);
 eq('flight cleans up', B.flight(['20261224', ' c-fabc<b>', 'yyz', 'lhrx', 'b789', '485.4', 'ac 856']), [20261224, 'C-FABCB', 'YYZ', '', 'B789', 485, 'AC856']);
 const a = [20250704, 'C-SAMP', 'LIS', 'YYZ', 'A333', 552, 'AC951'];
@@ -17,7 +18,7 @@ eq('merging two devices', B.mergePlanes([['A', '', 2, 50, 60, 0]], [['A', 'B738'
 eq('csv and back', B.fromCsv(B.toCsv(full)['my-flights.csv']), full.flights); eq('three spreadsheets', Object.keys(B.toCsv(full)), ['my-flights.csv', 'spotted.csv', 'life-list.csv']);
 eq('semicolons and decimals', B.fromCsv('\uFEFFDate;From;To;Hours;Type;Tail;Flight\r\n2025-02-03;yyz;lhr;7,5;B789;c-samp;ac856\r\n'), [[20250203, 'C-SAMP', 'YYZ', 'LHR', 'B789', 450, 'AC856']]);
 for (const x of ['', '{}', 'nope', '[]', 'null', '{"app":"Plane Window"}', '{"app":"Other","flights":[]}']) want('not a backup ' + x, B.restore(x) === null);
-const evil = B.restore(JSON.stringify({ app: 'Plane Window', flights: [null, 5, {}, { date: '2026-02-30' }, { date: '2025-02-03', tail: '<img src=x onerror=alert(1)>', from: '=1+1', minutes: 1e9, flight: '"><script>' }], planes: [null, ['x'], ['<b>', 'B738', 1, 5, 6]], types: 7 })); eq('junk in a backup is cleaned', evil.flights.concat(evil.planes, evil.kinds), [[20250203, 'IMGSRCXON', '', '', '', 0, 'SCRIPT'], ['B', 'B738', 1, 5, 6, 0]]);
+const evil = B.restore(JSON.stringify({ app: 'Plane Window', flights: [null, 5, {}, { date: '2026-02-30' }, { date: '2025-02-03', tail: '<img src=x onerror=alert(1)>', from: '=1+1', minutes: 1e9, flight: '"><script>' }], planes: [null, ['x'], ['<b>', 'B738', 1, 5, 6]], types: 7 })); eq('junk in a backup is cleaned', evil.flights.concat(evil.planes, evil.kinds), [[20250203, 'IMGSRCXONE', '', '', '', 0, 'SCRIPT'], ['B', 'B738', 1, 5, 6, 0]]);
 want('not a spreadsheet we know', B.fromCsv('a,b,c\n1,2,3') === null); eq('sort, blanks last', [B.order([3, 0, 1, 2], x => x, 0), B.order([3, 0, 1, 2], x => x, 1), B.order(['b', '', 'a'], x => x, 1)], [[1, 2, 3, 0], [3, 2, 1, 0], ['b', 'a', '']]);
 eq('ties go newest first', B.order([[1, 'a'], [1, 'b'], [0.5, 'c']], x => x[0], 0).map(x => x[1]).join(''), 'cba');
 const real = (r, t) => r === 'W1' && t === 'GL7T' ? 'B38M' : r === 'W2' && t === 'RC3' ? 'BCS3' : t, day1 = 1790000000;
@@ -29,5 +30,5 @@ const real = (r, t) => r === 'W1' && t === 'GL7T' ? 'B38M' : r === 'W2' && t ===
 // Your favourite plane rides along in a backup, so the phone and the screen can be told once
 { const b = B.restore(B.backup({ ...full, fav: 'C-FIVS' })); eq('the favourite is in the backup', b.fav, 'C-FIVS'); eq('and the rest still is', b.flights, full.flights);
   eq('a backup from before favourites has none', B.restore(B.backup(full)).fav, ''); want('and says nothing about one', !/favourite/.test(B.backup(full)));
-  eq('it gets cleaned like any tail', B.restore(JSON.stringify({ app: 'Plane Window', flights: [], favourite: '<b>c-fivs and more' })).fav, 'BC-FIVSAN'); eq('junk is no favourite', B.restore(JSON.stringify({ app: 'Plane Window', flights: [], favourite: { a: 1 } })).fav, ''); }
+  eq('it gets cleaned like any tail', B.restore(JSON.stringify({ app: 'Plane Window', flights: [], favourite: '<b>c-fivs and more' })).fav, 'BC-FIVSAND'); eq('junk is no favourite', B.restore(JSON.stringify({ app: 'Plane Window', flights: [], favourite: { a: 1 } })).fav, ''); }
 console.log('book', ok, 'passed', bad, 'failed');

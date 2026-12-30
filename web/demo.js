@@ -555,7 +555,7 @@ function PlaneWindow(wasm, opt) {
         I(64, f[9]);
         d.setFloat32(p + 68, f[10], true);
         I(72, f[11]);
-        put(p + 76, f[12], 10);
+        put(p + 76, f[12], 12);
         I(88, f[13]);
         I(92, f[13] ? now0.getFullYear() - f[13] : 0);
         I(96, f[14]);

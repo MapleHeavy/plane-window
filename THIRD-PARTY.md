@@ -24,7 +24,7 @@ Airports from [OurAirports](https://ourairports.com/data/), coastlines and lakes
 
 ## Loaded from the web by the site
 
-[ESP Web Tools](https://esphome.github.io/esp-web-tools/) (Apache 2.0) runs the install button. The page's text uses Barlow from Google Fonts.
+[ESP Web Tools](https://esphome.github.io/esp-web-tools/) 10.5.2 (Apache 2.0) runs the install button. The page's text uses Barlow from Google Fonts.
 
 ## Live data
 
